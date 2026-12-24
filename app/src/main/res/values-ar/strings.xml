@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KUROVID</string>
+    <string name="notification_channel_name">تشغيل KUROVID</string>
+    <string name="notification_channel_desc">أزرار التحكم في تشغيل الفيديو لتطبيق KUROVID</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_folders">المجلدات</string>
+    <string name="nav_stream">البث</string>
+    <string name="nav_library">أنت</string>
+
+    <!-- Common -->
+    <string name="search">بحث</string>
+    <string name="cancel">إلغاء</string>
+    <string name="done">تم</string>
+    <string name="save">حفظ</string>
+    <string name="delete">حذف</string>
+    <string name="close">إغلاق</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="open">فتح</string>
+    <string name="play">تشغيل</string>
+    <string name="play_all">تشغيل الكل</string>
+    <string name="play_next">تشغيل التالي</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="next">التالي</string>
+    <string name="previous">السابق</string>
+    <string name="settings">الإعدادات</string>
+    <string name="share">مشاركة</string>
+    <string name="info">التفاصيل</string>
+    <string name="clear_all">مسح الكل</string>
+    <string name="create">إنشاء</string>
+    <string name="refresh">إعادة الفحص</string>
+    <string name="add">إضافة</string>
+    <string name="remove">إزالة</string>
+    <string name="off">إيقاف</string>
+    <string name="auto">تلقائي</string>
+    <string name="unknown">غير معروف</string>
+    <string name="videos_count">%1$d فيديو</string>
+    <string name="video_count_one">فيديو واحد</string>
+    <string name="just_now">الآن</string>
+
+    <!-- Filter chips -->
+    <string name="chip_all">الكل</string>
+    <string name="chip_recent">الأحدث</string>
+    <string name="chip_unwatched">غير مشاهد</string>
+    <string name="chip_in_progress">قيد المشاهدة</string>
+    <string name="chip_favorites">المفضلة</string>
+    <string name="chip_hd">HD / 4K</string>
+    <string name="chip_long">10+ دقائق</string>
+    <string name="chip_short">قصير</string>
+
+    <!-- Sort -->
+    <string name="sort_by">ترتيب حسب</string>
+    <string name="sort_date_added">تاريخ الإضافة</string>
+    <string name="sort_title">الاسم</string>
+    <string name="sort_duration">المدة</string>
+    <string name="sort_size">الحجم</string>
+    <string name="sort_last_played">آخر مشاهدة</string>
+    <string name="sort_asc">تصاعدي</string>
+    <string name="sort_desc">تنازلي</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">السماح بالوصول للفيديوهات</string>
+    <string name="perm_body">يحتاج KUROVID إلى إذن لقراءة الفيديوهات المحفوظة على جهازك وتشغيلها. جميع ملفاتك تبقى خاصة على جهازك فقط.</string>
+    <string name="perm_allow">منح الإذن</string>
+    <string name="perm_open_file">اختر ملف فيديو</string>
+    <string name="perm_partial_title">وصول محدود للفيديوهات</string>
+    <string name="perm_partial_body">يتم عرض الفيديوهات المختارة فقط. اسمح بالوصول الكامل لتصفح جميع المجلدات تلقائياً.</string>
+    <string name="perm_manage">إدارة الإذن</string>
+
+    <!-- Home -->
+    <string name="continue_watching">أكمل المشاهدة</string>
+    <string name="no_videos_title">لا توجد فيديوهات</string>
+    <string name="no_videos_body">أضف فيديوهات إلى جهازك، أو اضغط + لفتح ملف، أو شغّل رابطاً مباشراً.</string>
+    <string name="no_filter_matches">لا توجد فيديوهات تطابق هذا الفلتر.</string>
+
+    <!-- Folders -->
+    <string name="folders_title">المجلدات</string>
+    <string name="folders_empty">لا توجد مجلدات فيديو بعد.</string>
+
+    <!-- Stream / Open -->
+    <string name="stream_title">البث وفتح الروابط</string>
+    <string name="stream_subtitle">تشغيل الروابط المباشرة بصيغة MP4 أو MKV أو WebM أو HLS (.m3u8) أو DASH (.mpd) والملفات المحلية.</string>
+    <string name="stream_url_label">رابط الفيديو أو البث</string>
+    <string name="stream_url_placeholder">https://example.com/video.m3u8</string>
+    <string name="stream_title_optional">عنوان مخصص (اختياري)</string>
+    <string name="stream_headers_toggle">ترويسات HTTP مخصصة</string>
+    <string name="stream_user_agent">User-Agent (اختياري)</string>
+    <string name="stream_referer">Referer (اختياري)</string>
+    <string name="stream_paste">لصق</string>
+    <string name="stream_play_now">تشغيل الرابط</string>
+    <string name="stream_bookmark">حفظ الرابط</string>
+    <string name="stream_pick_local">فتح ملف محلي من الجهاز</string>
+    <string name="stream_recent">الروابط الأخيرة</string>
+    <string name="stream_saved">الروابط المحفوظة</string>
+    <string name="stream_invalid_url">أدخل رابط فيديو صحيح يبدأ بـ http:// أو https://</string>
+    <string name="stream_empty_recent">ستظهر الروابط التي تشغلها هنا.</string>
+
+    <!-- Library (You) -->
+    <string name="library_subtitle">مشغل فيديو OLED أسود متكامل</string>
+    <string name="stat_videos">الفيديوهات</string>
+    <string name="stat_watch_time">وقت المشاهدة</string>
+    <string name="stat_storage">المساحة</string>
+    <string name="history_title">السجل</string>
+    <string name="favorites_title">المفضلة</string>
+    <string name="playlists_title">قوائم التشغيل</string>
+    <string name="bookmarks_title">العلامات المرجعية</string>
+    <string name="new_playlist">قائمة جديدة</string>
+    <string name="playlist_name_hint">اسم قائمة التشغيل</string>
+    <string name="add_to_playlist">إضافة إلى قائمة تشغيل</string>
+    <string name="no_playlists">أنشئ قوائم تشغيل لتنظيم فيديوهاتك.</string>
+    <string name="no_history">الفيديوهات التي تشاهدها ستظهر هنا.</string>
+    <string name="no_favorites">اضغط على أيقونة القلب لحفظ الفيديو هنا.</string>
+    <string name="no_bookmarks">احفظ لحظات مفضلة داخل المشغل للعودة إليها فوراً.</string>
+
+    <!-- Video Actions -->
+    <string name="action_favorite">مفضلة</string>
+    <string name="action_favorited">محفوظ</string>
+    <string name="action_subtitle">الترجمة</string>
+    <string name="action_background">في الخلفية</string>
+    <string name="action_pip">نافذة مصغرة</string>
+    <string name="action_loop">تكرار</string>
+    <string name="action_speed">السرعة</string>
+    <string name="action_bookmark">علامة</string>
+    <string name="action_mark_watched">تحديد كمشاهد</string>
+    <string name="action_mark_unwatched">تحديد كغير مشاهد</string>
+    <string name="action_delete_confirm_title">حذف الفيديو؟</string>
+    <string name="action_delete_confirm_body">سيتم حذف \"%1$s\" نهائياً من جهازك.</string>
+    <string name="action_added_queue">تمت الإضافة للتشغيل التالي</string>
+    <string name="up_next">التالي في القائمة</string>
+    <string name="resume_prompt">استئناف من %1$s</string>
+    <string name="start_over">من البداية</string>
+
+    <!-- Player Controls & Sheets -->
+    <string name="player_locked">الشاشة مقفلة</string>
+    <string name="player_tap_unlock">اضغط لإلغاء القفل</string>
+    <string name="player_speed_boost">سرعة 2x</string>
+    <string name="player_brightness">السطوع</string>
+    <string name="player_volume">الصوت</string>
+    <string name="player_boost">تضخيم %1$d%%</string>
+    <string name="player_error_title">تعذّر تشغيل الفيديو</string>
+    <string name="player_settings_title">إعدادات التشغيل</string>
+    <string name="player_quality">الجودة</string>
+    <string name="player_audio_track">المسار الصوتي</string>
+    <string name="player_subtitles">الترجمة</string>
+    <string name="player_load_subtitle">تحميل ملف ترجمة (.srt / .vtt)</string>
+    <string name="player_disable_subtitle">إيقاف الترجمة</string>
+    <string name="player_subtitle_delay">تزامن توقيت الترجمة</string>
+    <string name="player_aspect_mode">نسبة العرض</string>
+    <string name="aspect_fit">ملاءمة</string>
+    <string name="aspect_crop">تكبير / قص</string>
+    <string name="aspect_fill">تمديد كامل</string>
+    <string name="aspect_16_9">16:9</string>
+    <string name="aspect_4_3">4:3</string>
+    <string name="player_sleep_timer">مؤقت النوم</string>
+    <string name="sleep_end_of_video">نهاية الفيديو</string>
+    <string name="player_repeat_off">إيقاف</string>
+    <string name="player_repeat_one">تكرار واحد</string>
+    <string name="player_repeat_all">تكرار الكل</string>
+    <string name="player_audio_boost">تضخيم الصوت</string>
+    <string name="player_stats">تفاصيل الفيديو</string>
+    <string name="player_bookmarks_add">حفظ اللحظة الحالية</string>
+    <string name="bookmark_note_hint">ملاحظة (مثال: مشهد رائع)</string>
+    <string name="search_hint">ابحث في الفيديوهات أو المجلدات</string>
+    <string name="search_empty">ابحث في مكتبتك</string>
+    <string name="search_no_results">لم يتم العثور على نتائج مطابقة</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_accent">اللون المميز</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_lang_auto">لغة النظام</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_ar">العربية</string>
+    <string name="settings_compact_feed">عرض مضغوط للقائمة</string>
+    <string name="settings_resolution_badge">إظهار شارة الدقة</string>
+
+    <string name="settings_player">المشغل</string>
+    <string name="settings_default_speed">سرعة التشغيل الافتراضية</string>
+    <string name="settings_default_aspect">نسبة العرض الافتراضية</string>
+    <string name="settings_autoplay">تشغيل الفيديو التالي تلقائياً</string>
+    <string name="settings_remember_pos">تذكّر موضع التوقف</string>
+    <string name="settings_auto_pip">صورة داخل صورة عند الخروج</string>
+    <string name="settings_auto_rotate">تدوير تلقائي حسب اتجاه الفيديو</string>
+    <string name="settings_background_play">تشغيل الصوت في الخلفية</string>
+    <string name="settings_controls_timeout">إخفاء الأزرار تلقائياً</string>
+
+    <string name="settings_gestures">الإيماءات</string>
+    <string name="settings_double_tap_seek">مدة التقديم/الترجيع بالنقر المزدوج</string>
+    <string name="settings_brightness_vol">السحب للتحكم بالسطوع والصوت</string>
+    <string name="settings_horiz_scrub">السحب الأفقي للتقديم والترجيع</string>
+    <string name="settings_long_press_2x">الضغط المطول لسرعة 2x</string>
+    <string name="settings_haptics">الاهتزاز عند اللمس</string>
+
+    <string name="settings_subtitles">الترجمة</string>
+    <string name="settings_sub_size">حجم خط الترجمة</string>
+    <string name="settings_sub_bg">شفافية خلفية الترجمة</string>
+    <string name="settings_sub_color">لون نص الترجمة</string>
+
+    <string name="settings_library">المكتبة والخصوصية</string>
+    <string name="settings_hide_short">إخفاء المقاطع الأقصر من 3 ثوانٍ</string>
+    <string name="settings_clear_history">مسح سجل المشاهدة</string>
+    <string name="settings_reset_progress">إعادة ضبط نقاط التوقف</string>
+    <string name="settings_clear_cache">مسح ذاكرة الصور المصغرة</string>
+    <string name="settings_about">حول التطبيق</string>
+    <string name="settings_engine">محرك التشغيل: AndroidX Media3 (ExoPlayer 1.5.1)</string>
+    <string name="cleared_toast">تم المسح</string>
+    <string name="cache_cleared">تم مسح ذاكرة الصور المصغرة</string>
+</resources>
