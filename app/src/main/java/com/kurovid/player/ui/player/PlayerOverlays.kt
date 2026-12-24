@@ -30,17 +30,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.BrightnessLow
-import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -61,6 +55,9 @@ import com.kurovid.player.R
 import com.kurovid.player.data.FormatUtils
 import com.kurovid.player.ui.theme.KuroColors
 import com.kurovid.player.ui.theme.LocalKuroAccent
+import com.kurovid.player.ui.theme.LocalKuroAccentEnd
+
+enum class SeekRippleSide { LEFT, RIGHT }
 
 @Composable
 fun DoubleTapSeekOverlay(
@@ -108,7 +105,7 @@ fun DoubleTapSeekOverlay(
                     .fillMaxHeight()
                     .align(if (isForward) Alignment.CenterEnd else Alignment.CenterStart)
                     .clip(arcShape)
-                    .background(Color(0x4DFFFFFF)),
+                    .background(Color(0x47FFFFFF)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -122,18 +119,16 @@ fun DoubleTapSeekOverlay(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "$accumulatedSeconds seconds",
+                        text = "$accumulatedSeconds s",
                         color = Color.White,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
         }
     }
 }
-
-enum class SeekRippleSide { LEFT, RIGHT }
 
 @Composable
 fun SpeedBoostPill(
@@ -142,23 +137,23 @@ fun SpeedBoostPill(
 ) {
     val infinite = rememberInfiniteTransition(label = "boost")
     val alpha by infinite.animateFloat(
-        initialValue = 0.6f,
+        initialValue = 0.55f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(380), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(360), RepeatMode.Reverse),
         label = "boostAlpha"
     )
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.9f),
-        exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.9f),
+        enter = fadeIn(tween(110)) + scaleIn(initialScale = 0.88f),
+        exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.88f),
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xCC000000))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp))
-                .padding(horizontal = 14.dp, vertical = 7.dp),
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xD9111111))
+                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(22.dp))
+                .padding(horizontal = 15.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -171,79 +166,10 @@ fun SpeedBoostPill(
             Icon(
                 imageVector = Icons.Rounded.FastForward,
                 contentDescription = null,
-                tint = LocalKuroAccent.current,
+                tint = LocalKuroAccentEnd.current,
                 modifier = Modifier
                     .size(18.dp)
                     .alpha(alpha)
-            )
-        }
-    }
-}
-
-@Composable
-fun VerticalLevelHud(
-    visible: Boolean,
-    isBrightness: Boolean,
-    levelFraction: Float,
-    extraLabel: String? = null,
-    modifier: Modifier = Modifier
-) {
-    val accent = LocalKuroAccent.current
-    val percent = (levelFraction * 100f).toInt().coerceIn(0, 100)
-    val icon = if (isBrightness) {
-        when {
-            percent < 30 -> Icons.Rounded.BrightnessLow
-            percent < 70 -> Icons.Rounded.BrightnessMedium
-            else -> Icons.Rounded.BrightnessHigh
-        }
-    } else {
-        when {
-            percent == 0 -> Icons.AutoMirrored.Rounded.VolumeOff
-            percent < 50 -> Icons.AutoMirrored.Rounded.VolumeDown
-            else -> Icons.AutoMirrored.Rounded.VolumeUp
-        }
-    }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(100)),
-        exit = fadeOut(tween(220)),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier
-                .width(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xCC000000))
-                .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(16.dp))
-                .padding(vertical = 12.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .width(5.dp)
-                    .height(88.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color(0x3DFFFFFF)),
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(levelFraction.coerceIn(0f, 1f))
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(if (isBrightness) Color.White else accent)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = extraLabel ?: "$percent%",
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
             )
         }
     }
@@ -259,22 +185,22 @@ fun HorizontalScrubPill(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(80)),
-        exit = fadeOut(tween(160)),
+        enter = fadeIn(tween(80)) + scaleIn(initialScale = 0.92f),
+        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f),
         modifier = modifier
     ) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xD9000000))
-                .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xE00C0C0C))
+                .border(0.8.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = FormatUtils.formatDelta(deltaMs),
-                color = LocalKuroAccent.current,
-                fontSize = 18.sp,
+                color = LocalKuroAccentEnd.current,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -295,15 +221,15 @@ fun CenterStatusPill(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(100)),
-        exit = fadeOut(tween(240)),
+        enter = fadeIn(tween(100)) + scaleIn(initialScale = 0.92f),
+        exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.92f),
         modifier = modifier
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xD9000000))
-                .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xDC111111))
+                .border(0.8.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp))
                 .padding(horizontal = 16.dp, vertical = 7.dp)
         ) {
             Text(
@@ -325,16 +251,16 @@ fun ResumeNoticePill(
 ) {
     AnimatedVisibility(
         visible = positionMs != null,
-        enter = fadeIn(tween(180)),
+        enter = fadeIn(tween(160)),
         exit = fadeOut(tween(220)),
         modifier = modifier
     ) {
         positionMs?.let { pos ->
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xE6141414))
-                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xE8161616))
+                    .border(0.8.dp, Color(0x33FFFFFF), RoundedCornerShape(22.dp))
                     .clickable(onClick = onDismiss)
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -347,7 +273,7 @@ fun ResumeNoticePill(
                 )
                 Text(
                     text = stringResource(R.string.start_over),
-                    color = LocalKuroAccent.current,
+                    color = LocalKuroAccentEnd.current,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable(onClick = onStartOver)
@@ -365,17 +291,17 @@ fun LockedScreenPill(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(160)),
-        exit = fadeOut(tween(260)),
+        enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.92f),
+        exit = fadeOut(tween(240)),
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xCC000000))
-                .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .background(Color(0xD9111111))
+                .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(26.dp))
                 .clickable(onClick = onUnlock)
-                .padding(horizontal = 16.dp, vertical = 9.dp),
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -396,10 +322,11 @@ fun PlayerErrorOverlay(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = LocalKuroAccent.current
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xDD000000)),
+            .background(Color(0xE0000000)),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -408,7 +335,7 @@ fun PlayerErrorOverlay(
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
                     .background(KuroColors.SurfaceElevated),
                 contentAlignment = Alignment.Center
@@ -438,15 +365,15 @@ fun PlayerErrorOverlay(
             Spacer(Modifier.height(14.dp))
             Button(
                 onClick = onRetry,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = LocalKuroAccent.current,
-                    contentColor = if (LocalKuroAccent.current == Color.White) Color.Black else Color.White
+                    containerColor = accent,
+                    contentColor = if (accent == KuroColors.Chrome) Color.Black else Color.White
                 )
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.retry), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.retry), fontWeight = FontWeight.Bold)
             }
         }
     }

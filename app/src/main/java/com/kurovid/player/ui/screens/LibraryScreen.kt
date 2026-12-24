@@ -182,23 +182,15 @@ fun LibraryScreen(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(KuroColors.SurfaceElevated)
-                        .border(1.dp, KuroColors.Hairline, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    KuroLogoMark(height = 20.dp)
-                }
+                KuroLogoMark(size = 54.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "KUROVID",
                         color = Color.White,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.5.sp
                     )
                     Text(
                         text = stringResource(R.string.library_subtitle),

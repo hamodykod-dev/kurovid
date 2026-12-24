@@ -1,7 +1,9 @@
 package com.kurovid.player.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -31,14 +34,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,76 +54,87 @@ import com.kurovid.player.ui.theme.KuroColors
 import com.kurovid.player.ui.theme.LocalKuroAccent
 import kotlin.math.abs
 
+/**
+ * Displays the user's metallic chrome KUROVID logo badge PNG.
+ */
 @Composable
 fun KuroLogoMark(
     modifier: Modifier = Modifier,
-    height: Dp = 24.dp
+    size: Dp = 44.dp
 ) {
-    val accent = LocalKuroAccent.current
-    val width = height * 1.38f
-    val glyphColor = if (accent == Color.White) Color.Black else Color.White
-
-    Canvas(modifier = modifier.size(width = width, height = height)) {
-        drawRoundRect(
-            color = accent,
-            topLeft = Offset.Zero,
-            size = size,
-            cornerRadius = CornerRadius(size.height * 0.28f, size.height * 0.28f)
-        )
-        // Stylized K-play glyph matching the adaptive launcher icon
-        val barW = size.width * 0.11f
-        val barH = size.height * 0.56f
-        val barX = size.width * 0.27f
-        val barY = (size.height - barH) / 2f
-        drawRect(
-            color = glyphColor,
-            topLeft = Offset(barX, barY),
-            size = Size(barW, barH)
-        )
-        val path = Path().apply {
-            moveTo(size.width * 0.43f, size.height * 0.50f)
-            lineTo(size.width * 0.74f, size.height * 0.23f)
-            lineTo(size.width * 0.74f, size.height * 0.39f)
-            lineTo(size.width * 0.56f, size.height * 0.50f)
-            lineTo(size.width * 0.74f, size.height * 0.61f)
-            lineTo(size.width * 0.74f, size.height * 0.77f)
-            close()
-        }
-        drawPath(path, color = glyphColor)
-    }
+    Image(
+        painter = painterResource(id = R.drawable.kurovid_logo_badge),
+        contentDescription = "KUROVID Logo",
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size)
+    )
 }
 
+/**
+ * Displays the user's metallic chrome K-play + KUROVID wordmark PNG cleanly for the top-left header.
+ */
 @Composable
-fun KuroVidWordmark(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        KuroLogoMark(height = 22.dp)
-        Text(
-            text = "KUROVID",
-            color = KuroColors.TextPrimary,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = (-0.6).sp
-        )
-    }
+fun KuroVidWordmark(
+    modifier: Modifier = Modifier,
+    height: Dp = 26.dp
+) {
+    Image(
+        painter = painterResource(id = R.drawable.kurovid_wordmark),
+        contentDescription = "KUROVID",
+        contentScale = ContentScale.Fit,
+        modifier = modifier.height(height)
+    )
 }
 
+/**
+ * Modern 2025/2026 YouTube filter chip strip featuring a frosted Sort button pill on start
+ * and animated color/press-scale transitions on every chip.
+ */
 @Composable
 fun KuroFilterChipRow(
     selected: FilterChip,
     onSelect: (FilterChip) -> Unit,
+    onOpenSort: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        item(key = "sort_pill") {
+            Box(
+                modifier = Modifier
+                    .kuroPressScale(0.90f)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(KuroColors.SurfaceChip)
+                    .border(0.7.dp, KuroColors.Hairline, RoundedCornerShape(10.dp))
+                    .clickable(onClick = onOpenSort)
+                    .padding(horizontal = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Sort,
+                    contentDescription = "Sort",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
         items(FilterChip.entries, key = { it.id }) { chip ->
             val isSelected = chip == selected
+            val bgColor by animateColorAsState(
+                targetValue = if (isSelected) Color.White else KuroColors.SurfaceChip,
+                animationSpec = tween(160),
+                label = "chipBg"
+            )
+            val txtColor by animateColorAsState(
+                targetValue = if (isSelected) Color.Black else Color(0xFFF1F1F1),
+                animationSpec = tween(160),
+                label = "chipTxt"
+            )
             val labelRes = when (chip) {
                 FilterChip.ALL -> R.string.chip_all
                 FilterChip.RECENT -> R.string.chip_recent
@@ -134,17 +147,24 @@ fun KuroFilterChipRow(
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isSelected) Color.White else KuroColors.SurfaceChip)
+                    .kuroPressScale(0.92f)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(bgColor)
+                    .border(
+                        width = 0.7.dp,
+                        color = if (isSelected) Color.White else KuroColors.Hairline,
+                        shape = RoundedCornerShape(10.dp)
+                    )
                     .clickable { onSelect(chip) }
-                    .padding(horizontal = 13.dp, vertical = 7.dp),
+                    .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(labelRes),
-                    color = if (isSelected) Color.Black else Color(0xFFF1F1F1),
+                    color = txtColor,
                     fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                 )
             }
         }
@@ -165,7 +185,7 @@ private val avatarPalette = listOf(
 @Composable
 fun FolderMonogramAvatar(
     folderName: String,
-    size: Dp = 36.dp,
+    size: Dp = 34.dp,
     modifier: Modifier = Modifier
 ) {
     val bgColor = avatarPalette[abs(folderName.hashCode()) % avatarPalette.size]
@@ -200,26 +220,12 @@ fun PermissionEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(KuroColors.SurfaceElevated)
-                .border(1.dp, KuroColors.Hairline, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.VideoLibrary,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(34.dp)
-            )
-        }
+        KuroLogoMark(size = 82.dp)
         Spacer(Modifier.height(18.dp))
         Text(
             text = stringResource(R.string.perm_title),
             color = Color.White,
-            fontSize = 19.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
@@ -231,37 +237,42 @@ fun PermissionEmptyState(
             lineHeight = 20.sp,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(24.dp))
         Button(
             onClick = onGrantClick,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(26.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = accent,
-                contentColor = if (accent == Color.White) Color.Black else Color.White
+                contentColor = if (accent == KuroColors.Chrome) Color.Black else Color.White
             ),
             modifier = Modifier
+                .kuroPressScale(0.96f)
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(50.dp)
         ) {
             Text(
                 text = stringResource(R.string.perm_allow),
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             )
         }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(
             onClick = onPickFileClick,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(26.dp),
             border = BorderStroke(1.dp, KuroColors.Hairline),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = KuroColors.SurfaceElevated,
+                contentColor = Color.White
+            ),
             modifier = Modifier
+                .kuroPressScale(0.96f)
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(48.dp)
         ) {
             Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(text = stringResource(R.string.perm_open_file), fontSize = 14.sp)
+            Text(text = stringResource(R.string.perm_open_file), fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -275,7 +286,7 @@ fun PartialAccessBanner(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = KuroColors.SurfaceElevated,
         border = BorderStroke(1.dp, KuroColors.Hairline)
     ) {
@@ -311,9 +322,10 @@ fun PartialAccessBanner(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .kuroPressScale(0.92f)
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onManageClick)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
     }

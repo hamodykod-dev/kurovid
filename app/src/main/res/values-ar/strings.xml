@@ -173,7 +173,9 @@
     <string name="settings_lang_auto">لغة النظام</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_lang_ar">العربية</string>
-    <string name="settings_compact_feed">عرض مضغوط للقائمة</string>
+    <string name="settings_compact_feed">عرض شبكي 2×2</string>
+    <string name="grid_view">شبكة</string>
+    <string name="list_view">قائمة</string>
     <string name="settings_resolution_badge">إظهار شارة الدقة</string>
 
     <string name="settings_player">المشغل</string>

@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -49,8 +50,8 @@ import androidx.compose.ui.unit.sp
 import com.kurovid.player.data.FormatUtils
 import com.kurovid.player.data.VideoBookmark
 import com.kurovid.player.player.FramePreviewLoader
-import com.kurovid.player.ui.theme.KuroColors
 import com.kurovid.player.ui.theme.LocalKuroAccent
+import com.kurovid.player.ui.theme.LocalKuroAccentEnd
 import kotlin.math.roundToInt
 
 @Composable
@@ -69,6 +70,7 @@ fun YouTubeSeekbar(
     modifier: Modifier = Modifier
 ) {
     val accent = LocalKuroAccent.current
+    val accentEnd = LocalKuroAccentEnd.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
 
@@ -94,17 +96,17 @@ fun YouTubeSeekbar(
         }
     }
 
-    val trackHeight by animateDpAsState(targetValue = if (isDragging) 5.dp else 2.8.dp, label = "trackH")
+    val trackHeight by animateDpAsState(targetValue = if (isDragging) 5.5.dp else 3.dp, label = "trackH")
     val thumbRadius by animateDpAsState(
         targetValue = when {
-            isDragging -> 9.dp
-            showAlwaysThumb -> 6.dp
+            isDragging -> 9.5.dp
+            showAlwaysThumb -> 6.5.dp
             else -> 0.dp
         },
         label = "thumbR"
     )
 
-    // Always render seek timeline LTR even on Arabic RTL devices (matches YouTube)
+    // Always render seek timeline LTR even on Arabic RTL devices (matches modern YouTube)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier = modifier
@@ -112,9 +114,8 @@ fun YouTubeSeekbar(
                 .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) },
             contentAlignment = Alignment.BottomStart
         ) {
-            // Floating preview frame + timestamp bubble while dragging
             if (isDragging && durationMs > 0L) {
-                val cardWidthDp = if (previewBitmap != null) 144.dp else 72.dp
+                val cardWidthDp = if (previewBitmap != null) 148.dp else 76.dp
                 val cardWidthPx = with(density) { cardWidthDp.toPx() }
                 val rawX = (dragFraction * widthPx) - (cardWidthPx / 2f)
                 val clampedX = rawX.coerceIn(8f, (widthPx - cardWidthPx - 8f).coerceAtLeast(8f))
@@ -133,17 +134,18 @@ fun YouTubeSeekbar(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(81.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+                                .height(83.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.5.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(10.dp))
                         )
-                        Spacer(Modifier.height(5.dp))
+                        Spacer(Modifier.height(6.dp))
                     }
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Color(0xE6000000))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .border(0.7.dp, Color(0x33FFFFFF), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = FormatUtils.formatDuration(previewMs),
@@ -155,7 +157,6 @@ fun YouTubeSeekbar(
                 }
             }
 
-            // Generous touch hitbox (28dp tall)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -224,7 +225,7 @@ fun YouTubeSeekbar(
                         )
                     }
 
-                    // Bookmark markers
+                    // Bookmark ticks
                     if (durationMs > 0L) {
                         bookmarks.forEach { bm ->
                             val frac = (bm.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
@@ -236,29 +237,34 @@ fun YouTubeSeekbar(
                         }
                     }
 
-                    // Played accent track
+                    // Modern YouTube red-to-magenta gradient played track
                     if (playedFraction > 0f) {
+                        val playedW = size.width * playedFraction
                         drawRoundRect(
-                            color = accent,
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(accent, accentEnd),
+                                startX = 0f,
+                                endX = playedW.coerceAtLeast(1f)
+                            ),
                             topLeft = Offset(0f, cy - hPx / 2f),
-                            size = Size(size.width * playedFraction, hPx),
+                            size = Size(playedW, hPx),
                             cornerRadius = radius
                         )
                     }
 
-                    // Scrubber thumb dot
+                    // Glowing thumb dot
                     val thumbPx = thumbRadius.toPx()
                     if (thumbPx > 0.5f) {
                         val cx = (size.width * playedFraction).coerceIn(thumbPx, size.width - thumbPx)
                         if (isDragging) {
                             drawCircle(
-                                color = accent.copy(alpha = 0.28f),
-                                radius = thumbPx * 1.9f,
+                                color = accentEnd.copy(alpha = 0.30f),
+                                radius = thumbPx * 2.0f,
                                 center = Offset(cx, cy)
                             )
                         }
                         drawCircle(
-                            color = accent,
+                            color = accentEnd,
                             radius = thumbPx,
                             center = Offset(cx, cy)
                         )

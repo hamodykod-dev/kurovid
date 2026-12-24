@@ -32,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,7 @@ import com.kurovid.player.data.AspectMode
 import com.kurovid.player.data.FormatUtils
 import com.kurovid.player.data.KuroSettings
 import com.kurovid.player.data.SubtitleColorPreset
+import com.kurovid.player.ui.components.kuroPressScale
 import com.kurovid.player.ui.theme.KuroColors
 import com.kurovid.player.ui.theme.LocalKuroAccent
 
@@ -154,8 +156,8 @@ fun SettingsScreen(
             item {
                 SettingToggle(
                     title = stringResource(R.string.settings_compact_feed),
-                    checked = settings.compactFeed
-                ) { v -> onUpdateSettings { it.copy(compactFeed = v) } }
+                    checked = settings.gridMode
+                ) { v -> onUpdateSettings { it.copy(gridMode = v) } }
             }
             item {
                 SettingToggle(
@@ -261,11 +263,6 @@ fun SettingsScreen(
                             ) { onUpdateSettings { it.copy(doubleTapSeekSec = sec) } }
                         }
                     }
-                }
-            }
-            item {
-                SettingToggle(stringResource(R.string.settings_brightness_vol), settings.swipeBrightnessVolume) { v ->
-                    onUpdateSettings { it.copy(swipeBrightnessVolume = v) }
                 }
             }
             item {
@@ -411,17 +408,28 @@ private fun ChoiceChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val bg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) Color.White else KuroColors.SurfaceChip,
+        animationSpec = androidx.compose.animation.core.tween(150),
+        label = "choiceBg"
+    )
+    val fg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) Color.Black else Color.White,
+        animationSpec = androidx.compose.animation.core.tween(150),
+        label = "choiceFg"
+    )
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Color.White else KuroColors.SurfaceChip)
+            .kuroPressScale(0.93f)
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg)
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            color = if (selected) Color.Black else Color.White,
+            color = fg,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1

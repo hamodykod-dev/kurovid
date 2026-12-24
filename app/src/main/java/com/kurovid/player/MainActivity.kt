@@ -19,13 +19,24 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,21 +52,25 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,8 +83,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -84,12 +101,15 @@ import com.kurovid.player.data.AppLanguage
 import com.kurovid.player.data.BottomTab
 import com.kurovid.player.data.FormatUtils
 import com.kurovid.player.data.VideoItem
+import com.kurovid.player.ui.components.KuroIconButton
+import com.kurovid.player.ui.components.KuroMorphIcon
 import com.kurovid.player.ui.components.KuroVidWordmark
 import com.kurovid.player.ui.components.MiniPlayerBar
 import com.kurovid.player.ui.components.PlaylistPickerSheet
 import com.kurovid.player.ui.components.SortSheet
 import com.kurovid.player.ui.components.VideoInfoDialog
 import com.kurovid.player.ui.components.VideoOptionsSheet
+import com.kurovid.player.ui.components.kuroPressScale
 import com.kurovid.player.ui.player.WatchPlayerScreen
 import com.kurovid.player.ui.screens.FoldersScreen
 import com.kurovid.player.ui.screens.HomeScreen
@@ -191,7 +211,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // Initial scan if permission already granted
             LaunchedEffect(Unit) {
                 hasFullPerm = checkFullVideoPermission()
                 hasPartialPerm = checkPartialVideoPermission()
@@ -200,7 +219,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // Apply system bar visibility & orientation on fullscreen toggle
             LaunchedEffect(isFullscreen, playerMode, currentVideo?.id, settings.autoRotateToVideo) {
                 applyFullscreenChrome(
                     fullscreen = isFullscreen && playerMode == PlayerDisplayMode.EXPANDED,
@@ -209,7 +227,6 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
-            // Show queued feedback messages
             LaunchedEffect(toastMsg) {
                 toastMsg?.let { msg ->
                     Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
@@ -222,7 +239,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             val miniPlayerVisible = currentVideo != null && playerMode == PlayerDisplayMode.MINI
-            val bottomPaddingDp = if (miniPlayerVisible) 138 else 76
+            val bottomPaddingDp = if (miniPlayerVisible) 148 else 78
 
             KuroTheme(accentPreset = settings.accentPreset) {
                 Box(
@@ -230,7 +247,6 @@ class MainActivity : AppCompatActivity() {
                         .fillMaxSize()
                         .background(KuroColors.Black)
                 ) {
-                    // Main tabbed shell
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -238,28 +254,30 @@ class MainActivity : AppCompatActivity() {
                             .statusBarsPadding()
                             .navigationBarsPadding()
                     ) {
-                        // Signature YouTube OLED Top Bar
+                        // Top App Bar pinned LTR so the metallic KUROVID wordmark ALWAYS stays top-left
                         if (activeTab == BottomTab.HOME || activeTab == BottomTab.FOLDERS || activeTab == BottomTab.STREAM) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(54.dp)
-                                    .padding(start = 14.dp, end = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                KuroVidWordmark()
-                                Spacer(Modifier.weight(1f))
-                                IconButton(onClick = { videoPickerLauncher.launch(arrayOf("video/*")) }) {
-                                    Icon(Icons.Rounded.Add, contentDescription = "Open file", tint = Color.White, modifier = Modifier.size(25.dp))
-                                }
-                                IconButton(onClick = { viewModel.scanVideos(this@MainActivity) }) {
-                                    Icon(Icons.Rounded.Refresh, contentDescription = "Rescan", tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
-                                IconButton(onClick = { showSearch = true }) {
-                                    Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(24.dp))
-                                }
-                                IconButton(onClick = { showSettings = true }) {
-                                    Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(22.dp))
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(54.dp)
+                                        .padding(start = 14.dp, end = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    KuroVidWordmark(height = 24.dp)
+                                    Spacer(Modifier.weight(1f))
+                                    KuroIconButton(onClick = { videoPickerLauncher.launch(arrayOf("video/*")) }, size = 38.dp) {
+                                        Icon(Icons.Rounded.Add, contentDescription = "Open file", tint = Color.White, modifier = Modifier.size(25.dp))
+                                    }
+                                    KuroIconButton(onClick = { viewModel.scanVideos(this@MainActivity) }, size = 38.dp) {
+                                        Icon(Icons.Rounded.Sync, contentDescription = "Rescan", tint = Color.White, modifier = Modifier.size(21.dp))
+                                    }
+                                    KuroIconButton(onClick = { showSearch = true }, size = 38.dp) {
+                                        Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(23.dp))
+                                    }
+                                    KuroIconButton(onClick = { showSettings = true }, size = 38.dp) {
+                                        Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(21.dp))
+                                    }
                                 }
                             }
                         }
@@ -269,65 +287,82 @@ class MainActivity : AppCompatActivity() {
                                 .fillMaxWidth()
                                 .weight(1f)
                         ) {
-                            when (activeTab) {
-                                BottomTab.HOME -> HomeScreen(
-                                    allVideos = videos,
-                                    filteredVideos = filteredVideos,
-                                    library = library,
-                                    settings = settings,
-                                    selectedFilter = selectedFilter,
-                                    sortField = sortField,
-                                    isScanning = isScanning,
-                                    hasFullPermission = hasFullPerm,
-                                    hasPartialPermission = hasPartialPerm,
-                                    bottomPaddingDp = bottomPaddingDp,
-                                    onSelectFilter = viewModel::setFilter,
-                                    onOpenSort = { showSortSheet = true },
-                                    onRequestPermission = { permissionLauncher.launch(videoPermissionsToRequest()) },
-                                    onPickFile = { videoPickerLauncher.launch(arrayOf("video/*")) },
-                                    onPlayVideo = { v, q -> viewModel.playVideo(v, q) },
-                                    onVideoMore = { optionsVideo = it }
-                                )
+                            // Snappy GPU-smooth tab transitions (fast 150ms fade + subtle horizontal slide)
+                            AnimatedContent(
+                                targetState = activeTab,
+                                transitionSpec = {
+                                    val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                                    (fadeIn(tween(150, easing = FastOutSlowInEasing)) +
+                                        slideInHorizontally(tween(170, easing = FastOutSlowInEasing)) { w -> dir * (w / 22) }) togetherWith
+                                        (fadeOut(tween(100)) +
+                                            slideOutHorizontally(tween(120)) { w -> -dir * (w / 28) })
+                                },
+                                label = "tabTransition",
+                                modifier = Modifier.fillMaxSize()
+                            ) { tab ->
+                                when (tab) {
+                                    BottomTab.HOME -> HomeScreen(
+                                        allVideos = videos,
+                                        filteredVideos = filteredVideos,
+                                        library = library,
+                                        settings = settings,
+                                        selectedFilter = selectedFilter,
+                                        sortField = sortField,
+                                        isScanning = isScanning,
+                                        hasFullPermission = hasFullPerm,
+                                        hasPartialPermission = hasPartialPerm,
+                                        bottomPaddingDp = bottomPaddingDp,
+                                        onSelectFilter = viewModel::setFilter,
+                                        onToggleGridMode = {
+                                            viewModel.updateSettings { it.copy(gridMode = !it.gridMode) }
+                                        },
+                                        onOpenSort = { showSortSheet = true },
+                                        onRequestPermission = { permissionLauncher.launch(videoPermissionsToRequest()) },
+                                        onPickFile = { videoPickerLauncher.launch(arrayOf("video/*")) },
+                                        onPlayVideo = { v, q -> viewModel.playVideo(v, q) },
+                                        onVideoMore = { optionsVideo = it }
+                                    )
 
-                                BottomTab.FOLDERS -> FoldersScreen(
-                                    allVideos = videos,
-                                    library = library,
-                                    settings = settings,
-                                    bottomPaddingDp = bottomPaddingDp,
-                                    onPlayVideo = { v, q -> viewModel.playVideo(v, q) },
-                                    onVideoMore = { optionsVideo = it }
-                                )
+                                    BottomTab.FOLDERS -> FoldersScreen(
+                                        allVideos = videos,
+                                        library = library,
+                                        settings = settings,
+                                        bottomPaddingDp = bottomPaddingDp,
+                                        onPlayVideo = { v, q -> viewModel.playVideo(v, q) },
+                                        onVideoMore = { optionsVideo = it }
+                                    )
 
-                                BottomTab.STREAM -> StreamScreen(
-                                    library = library,
-                                    bottomPaddingDp = bottomPaddingDp,
-                                    onPlayStream = { url, title, ua, ref ->
-                                        viewModel.playStreamUrl(url, title, ua, ref)
-                                    },
-                                    onSaveStream = { url, title, ua, ref ->
-                                        viewModel.saveStreamEntry(url, title, ua, ref)
-                                    },
-                                    onToggleStreamSaved = viewModel::toggleStreamSaved,
-                                    onRemoveStream = viewModel::removeStream,
-                                    onPickLocalFile = { videoPickerLauncher.launch(arrayOf("video/*")) }
-                                )
+                                    BottomTab.STREAM -> StreamScreen(
+                                        library = library,
+                                        bottomPaddingDp = bottomPaddingDp,
+                                        onPlayStream = { url, title, ua, ref ->
+                                            viewModel.playStreamUrl(url, title, ua, ref)
+                                        },
+                                        onSaveStream = { url, title, ua, ref ->
+                                            viewModel.saveStreamEntry(url, title, ua, ref)
+                                        },
+                                        onToggleStreamSaved = viewModel::toggleStreamSaved,
+                                        onRemoveStream = viewModel::removeStream,
+                                        onPickLocalFile = { videoPickerLauncher.launch(arrayOf("video/*")) }
+                                    )
 
-                                BottomTab.LIBRARY -> LibraryScreen(
-                                    allVideos = videos,
-                                    library = library,
-                                    settings = settings,
-                                    bottomPaddingDp = bottomPaddingDp,
-                                    onPlayVideo = { v, q, startMs -> viewModel.playVideo(v, q, startMs) },
-                                    onVideoMore = { optionsVideo = it },
-                                    onCreatePlaylist = viewModel::createPlaylist,
-                                    onDeletePlaylist = viewModel::deletePlaylist,
-                                    onRemoveBookmark = viewModel::removeBookmark,
-                                    onClearHistory = viewModel::clearHistory,
-                                    onOpenSettings = { showSettings = true }
-                                )
+                                    BottomTab.LIBRARY -> LibraryScreen(
+                                        allVideos = videos,
+                                        library = library,
+                                        settings = settings,
+                                        bottomPaddingDp = bottomPaddingDp,
+                                        onPlayVideo = { v, q, startMs -> viewModel.playVideo(v, q, startMs) },
+                                        onVideoMore = { optionsVideo = it },
+                                        onCreatePlaylist = viewModel::createPlaylist,
+                                        onDeletePlaylist = viewModel::deletePlaylist,
+                                        onRemoveBookmark = viewModel::removeBookmark,
+                                        onClearHistory = viewModel::clearHistory,
+                                        onOpenSettings = { showSettings = true }
+                                    )
+                                }
                             }
 
-                            // Docked Mini-Player + Bottom Nav overlay flush at bottom
+                            // Floating Pill Mini-Player + Modern YouTube Bottom Nav Bar
                             Column(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
@@ -335,8 +370,10 @@ class MainActivity : AppCompatActivity() {
                             ) {
                                 AnimatedVisibility(
                                     visible = miniPlayerVisible && !isInPipMode,
-                                    enter = slideInVertically { it } + fadeIn(),
-                                    exit = slideOutVertically { it } + fadeOut()
+                                    enter = slideInVertically(
+                                        spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.85f)
+                                    ) { it } + fadeIn(tween(140)),
+                                    exit = slideOutVertically(tween(160)) { it } + fadeOut(tween(120))
                                 ) {
                                     currentVideo?.let { active ->
                                         MiniPlayerBar(
@@ -359,11 +396,11 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
-                    // Search full-screen overlay
+                    // Search overlay with snappy vertical slide + fade
                     AnimatedVisibility(
                         visible = showSearch,
-                        enter = fadeIn(),
-                        exit = fadeOut()
+                        enter = fadeIn(tween(140)) + slideInVertically(tween(180)) { -it / 20 },
+                        exit = fadeOut(tween(120))
                     ) {
                         SearchScreen(
                             allVideos = videos,
@@ -380,11 +417,11 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
 
-                    // Settings full-screen overlay
+                    // Settings overlay with smooth slide-in transition
                     AnimatedVisibility(
                         visible = showSettings,
-                        enter = fadeIn(),
-                        exit = fadeOut()
+                        enter = fadeIn(tween(150)) + slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 8 },
+                        exit = fadeOut(tween(120)) + slideOutHorizontally(tween(160)) { it / 10 }
                     ) {
                         SettingsScreen(
                             settings = settings,
@@ -416,11 +453,13 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
 
-                    // Expanded YouTube-style Watch Player overlay
+                    // Expanded Modern YouTube Watch Player overlay (spring expand/collapse)
                     AnimatedVisibility(
                         visible = currentVideo != null && (playerMode == PlayerDisplayMode.EXPANDED || isInPipMode),
-                        enter = slideInVertically { it / 2 } + fadeIn(),
-                        exit = slideOutVertically { it } + fadeOut()
+                        enter = slideInVertically(
+                            spring(stiffness = 380f, dampingRatio = 0.88f)
+                        ) { it / 3 } + fadeIn(tween(160)),
+                        exit = slideOutVertically(tween(190, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(140))
                     ) {
                         currentVideo?.let { active ->
                             WatchPlayerScreen(
@@ -455,9 +494,7 @@ class MainActivity : AppCompatActivity() {
                                 onSelectAudio = viewModel::selectAudioTrack,
                                 onSelectSubtitle = viewModel::selectSubtitleTrack,
                                 onToggleSubtitleQuick = viewModel::toggleSubtitlesQuick,
-                                onPickExternalSubtitle = {
-                                    subtitlePickerLauncher.launch(arrayOf("*/*"))
-                                },
+                                onPickExternalSubtitle = { subtitlePickerLauncher.launch(arrayOf("*/*")) },
                                 onShiftSubtitle = viewModel::shiftExternalSubtitle,
                                 onSetAspect = viewModel::setAspectMode,
                                 onCycleAspect = viewModel::cycleAspectMode,
@@ -466,9 +503,7 @@ class MainActivity : AppCompatActivity() {
                                 onSetSleepMinutes = viewModel::setSleepTimerMinutes,
                                 onSetSleepEndOfVideo = viewModel::setSleepTimerEndOfVideo,
                                 onSetAudioBoost = viewModel::setAudioBoost,
-                                onAddBookmark = { note ->
-                                    viewModel.addBookmark(active, playbackState.positionMs, note)
-                                },
+                                onAddBookmark = { note -> viewModel.addBookmark(active, playbackState.positionMs, note) },
                                 onDeleteBookmark = viewModel::removeBookmark,
                                 onToggleFavorite = viewModel::toggleFavorite,
                                 onOpenPlaylistPicker = { playlistPickerVideo = it },
@@ -543,9 +578,7 @@ class MainActivity : AppCompatActivity() {
                         confirmButton = {
                             TextButton(onClick = {
                                 viewModel.deleteDeviceVideo(vid) { ok ->
-                                    if (!ok) {
-                                        viewModel.showToast("System denied deletion for this file")
-                                    }
+                                    if (!ok) viewModel.showToast("System denied deletion for this file")
                                 }
                                 deleteVideoTarget = null
                             }) {
@@ -571,11 +604,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleIncomingIntent(intent: Intent?) {
         intent ?: return
         when (intent.action) {
-            Intent.ACTION_VIEW -> {
-                intent.data?.let { uri ->
-                    viewModel.openExternalUri(uri)
-                }
-            }
+            Intent.ACTION_VIEW -> intent.data?.let { viewModel.openExternalUri(it) }
             Intent.ACTION_SEND -> {
                 val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
                 if (FormatUtils.isValidStreamUrl(sharedText)) {
@@ -624,10 +653,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 Rational(16, 9)
             }
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(rational)
-                .build()
-            enterPictureInPictureMode(params)
+            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(rational).build())
         }
     }
 
@@ -703,6 +729,10 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
+/**
+ * Modern 2025/2026 YouTube Bottom Navigation Bar with Outlined <-> Filled icon morphing,
+ * animated active pill capsule, and ultra-crisp legibility.
+ */
 @Composable
 private fun KuroBottomNavBar(
     selected: BottomTab,
@@ -711,26 +741,27 @@ private fun KuroBottomNavBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(KuroColors.Black)
+            .background(Color(0xF5070707))
     ) {
         HorizontalDivider(color = KuroColors.Divider, thickness = 0.6.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp),
+                .height(62.dp)
+                .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavItem(Icons.Rounded.Home, stringResource(R.string.nav_home), selected == BottomTab.HOME) {
+            NavItem(Icons.Outlined.Home, Icons.Rounded.Home, stringResource(R.string.nav_home), selected == BottomTab.HOME) {
                 onSelect(BottomTab.HOME)
             }
-            NavItem(Icons.Rounded.Folder, stringResource(R.string.nav_folders), selected == BottomTab.FOLDERS) {
+            NavItem(Icons.Outlined.Folder, Icons.Rounded.Folder, stringResource(R.string.nav_folders), selected == BottomTab.FOLDERS) {
                 onSelect(BottomTab.FOLDERS)
             }
-            NavItem(Icons.Rounded.Wifi, stringResource(R.string.nav_stream), selected == BottomTab.STREAM) {
+            NavItem(Icons.Outlined.Wifi, Icons.Rounded.Wifi, stringResource(R.string.nav_stream), selected == BottomTab.STREAM) {
                 onSelect(BottomTab.STREAM)
             }
-            NavItem(Icons.Rounded.Person, stringResource(R.string.nav_library), selected == BottomTab.LIBRARY) {
+            NavItem(Icons.Outlined.AccountCircle, Icons.Rounded.AccountCircle, stringResource(R.string.nav_library), selected == BottomTab.LIBRARY) {
                 onSelect(BottomTab.LIBRARY)
             }
         }
@@ -739,43 +770,77 @@ private fun KuroBottomNavBar(
 
 @Composable
 private fun NavItem(
-    icon: ImageVector,
+    outlinedIcon: ImageVector,
+    filledIcon: ImageVector,
     label: String,
     selected: Boolean,
     onClick: () -> Unit
 ) {
     val accent = LocalKuroAccent.current
-    val tint = if (selected) Color.White else KuroColors.TextSecondary
+    val pillBg by animateColorAsState(
+        targetValue = if (selected) Color(0xFF262626) else Color.Transparent,
+        animationSpec = tween(160),
+        label = "navPillBg"
+    )
+    val pillWidth by animateDpAsState(
+        targetValue = if (selected) 54.dp else 36.dp,
+        animationSpec = spring(stiffness = 650f, dampingRatio = 0.78f),
+        label = "navPillW"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) Color.White else KuroColors.TextSecondary,
+        animationSpec = tween(150),
+        label = "navIconTint"
+    )
+    val labelTint by animateColorAsState(
+        targetValue = if (selected) Color.White else KuroColors.TextSecondary,
+        animationSpec = tween(150),
+        label = "navLabelTint"
+    )
+    val interaction = remember { MutableInteractionSource() }
+
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 6.dp),
+            .kuroPressScale(0.90f)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) Color.White else KuroColors.TextTertiary,
-            modifier = Modifier.size(23.dp)
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = label,
-            color = tint,
-            fontSize = 10.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-        )
-        if (selected) {
-            Spacer(Modifier.height(2.dp))
-            Box(
-                modifier = Modifier
-                    .width(14.dp)
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(accent)
+        Box(
+            modifier = Modifier
+                .width(pillWidth)
+                .height(30.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(pillBg),
+            contentAlignment = Alignment.Center
+        ) {
+            KuroMorphIcon(
+                icon = if (selected) filledIcon else outlinedIcon,
+                contentDescription = label,
+                tint = iconTint,
+                size = 22.dp
             )
         }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = label,
+            color = labelTint,
+            fontSize = 10.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 1.dp)
+                .width(if (selected) 10.dp else 0.dp)
+                .height(1.5.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(if (selected) accent else Color.Transparent)
+        )
     }
 }

@@ -173,7 +173,9 @@
     <string name="settings_lang_auto">System default</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_lang_ar">العربية</string>
-    <string name="settings_compact_feed">Compact feed layout</string>
+    <string name="settings_compact_feed">2×2 Grid layout</string>
+    <string name="grid_view">Grid</string>
+    <string name="list_view">List</string>
     <string name="settings_resolution_badge">Show resolution badge</string>
 
     <string name="settings_player">Player</string>

@@ -129,8 +129,8 @@ enum class RepeatModeOption(val id: String) {
 }
 
 enum class AccentPreset(val id: String, val hex: Long, val label: String) {
-    YOUTUBE_RED("red", 0xFFFF0033, "Crimson Red"),
-    PURE_WHITE("white", 0xFFFFFFFF, "Pure White"),
+    YOUTUBE_RED("red", 0xFFFF0033, "YouTube Red"),
+    PURE_WHITE("white", 0xFFE5E9EE, "Chrome Silver"),
     CYAN("cyan", 0xFF00E5FF, "Cyber Cyan"),
     AMBER("amber", 0xFFFFB300, "Cinema Amber"),
     NEON_PINK("pink", 0xFFFF2A85, "Neon Rose")
@@ -158,7 +158,7 @@ enum class BottomTab {
 data class KuroSettings(
     val accentPreset: AccentPreset = AccentPreset.YOUTUBE_RED,
     val language: AppLanguage = AppLanguage.AUTO,
-    val compactFeed: Boolean = false,
+    val gridMode: Boolean = true,
     val showResolutionBadge: Boolean = true,
     val defaultSpeed: Float = 1.0f,
     val defaultAspectMode: AspectMode = AspectMode.FIT,
@@ -167,9 +167,8 @@ data class KuroSettings(
     val autoPip: Boolean = true,
     val autoRotateToVideo: Boolean = true,
     val backgroundPlay: Boolean = true,
-    val controlsTimeoutMs: Long = 4000L,
+    val controlsTimeoutMs: Long = 3500L,
     val doubleTapSeekSec: Int = 10,
-    val swipeBrightnessVolume: Boolean = true,
     val horizontalSwipeSeek: Boolean = true,
     val longPress2x: Boolean = true,
     val hapticsEnabled: Boolean = true,
