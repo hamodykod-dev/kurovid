@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -28,9 +27,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +71,9 @@ fun HomeScreen(
     isScanning: Boolean,
     hasFullPermission: Boolean,
     hasPartialPermission: Boolean,
+    topPaddingDp: Int,
     bottomPaddingDp: Int,
+    onRefresh: () -> Unit,
     onSelectFilter: (FilterChip) -> Unit,
     onToggleGridMode: () -> Unit,
     onOpenSort: () -> Unit,
@@ -80,6 +83,8 @@ fun HomeScreen(
     onVideoMore: (VideoItem) -> Unit
 ) {
     val accent = LocalKuroAccent.current
+    val refreshState = rememberPullToRefreshState()
+
     val inProgressVideos = allVideos.filter {
         val pos = library.positions[it.id] ?: 0L
         val watched = it.id in library.watchedIds
@@ -92,7 +97,8 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(KuroColors.Black),
+                .background(KuroColors.Black)
+                .padding(top = topPaddingDp.dp),
             contentAlignment = Alignment.Center
         ) {
             PermissionEmptyState(
@@ -105,191 +111,194 @@ fun HomeScreen(
 
     val chunkedPairs = filteredVideos.chunked(2)
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = isScanning,
+        onRefresh = onRefresh,
+        state = refreshState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = refreshState,
+                isRefreshing = isScanning,
+                containerColor = Color(0xEB18181E),
+                color = accent,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = (topPaddingDp + 6).dp)
+            )
+        },
         modifier = Modifier
             .fillMaxSize()
-            .background(KuroColors.Black),
-        contentPadding = PaddingValues(bottom = bottomPaddingDp.dp)
+            .background(KuroColors.Black)
     ) {
-        if (hasPartialPermission && !hasFullPermission) {
-            item(key = "partial_banner") {
-                PartialAccessBanner(onManageClick = onRequestPermission)
-            }
-        }
-
-        // Modern YouTube filter chips strip with Sort icon pill on start
-        item(key = "filter_chips") {
-            KuroFilterChipRow(
-                selected = selectedFilter,
-                onSelect = onSelectFilter,
-                onOpenSort = onOpenSort
-            )
-        }
-
-        // Sleek info bar + animated 2×2 Grid <-> Feed List toggle pill
-        item(key = "meta_bar") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (filteredVideos.size == 1) stringResource(R.string.video_count_one)
-                    else stringResource(R.string.videos_count, filteredVideos.size),
-                    color = KuroColors.TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = " • ${sortFieldLabel(sortField)}",
-                    color = KuroColors.TextTertiary,
-                    fontSize = 12.sp
-                )
-                if (isScanning) {
-                    Spacer(Modifier.width(8.dp))
-                    CircularProgressIndicator(
-                        color = accent,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(13.dp)
-                    )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = topPaddingDp.dp, bottom = bottomPaddingDp.dp)
+        ) {
+            if (hasPartialPermission && !hasFullPermission) {
+                item(key = "partial_banner") {
+                    PartialAccessBanner(onManageClick = onRequestPermission)
                 }
-                Spacer(Modifier.weight(1f))
+            }
+
+            item(key = "filter_chips") {
+                KuroFilterChipRow(
+                    selected = selectedFilter,
+                    onSelect = onSelectFilter,
+                    onOpenSort = onOpenSort
+                )
+            }
+
+            item(key = "meta_bar") {
                 Row(
                     modifier = Modifier
-                        .kuroPressScale(0.92f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(KuroColors.SurfaceChip)
-                        .border(0.7.dp, KuroColors.Hairline, RoundedCornerShape(10.dp))
-                        .clickable(onClick = onToggleGridMode)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    KuroMorphIcon(
-                        icon = if (settings.gridMode) Icons.Rounded.GridView else Icons.Rounded.ViewAgenda,
-                        contentDescription = "Toggle layout",
-                        tint = Color.White,
-                        size = 15.dp
-                    )
-                    AnimatedContent(
-                        targetState = settings.gridMode,
-                        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
-                        label = "layoutText"
-                    ) { isGrid ->
-                        Text(
-                            text = if (isGrid) "2×2" else stringResource(R.string.list_view),
-                            color = Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-        }
-
-        // Continue Watching carousel
-        if (selectedFilter == FilterChip.ALL && inProgressVideos.isNotEmpty()) {
-            item(key = "continue_header") {
-                Text(
-                    text = stringResource(R.string.continue_watching),
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
-                )
-            }
-            item(key = "continue_row") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(bottom = 12.dp)
-                ) {
-                    items(inProgressVideos, key = { "cw_${it.id}" }) { vid ->
-                        ContinueWatchingCard(
-                            video = vid,
-                            progressFraction = LibraryFilterEngine.progressFraction(vid, library),
-                            isFavorite = vid.id in library.favoriteIds,
-                            onClick = { onPlayVideo(vid, filteredVideos.ifEmpty { allVideos }) }
-                        )
-                    }
-                }
-            }
-        }
-
-        if (filteredVideos.isEmpty() && !isScanning) {
-            item(key = "empty") {
-                Column(
-                    modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 28.dp, vertical = 64.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.VideoLibrary, contentDescription = null, tint = KuroColors.TextTertiary, modifier = Modifier.size(44.dp))
-                    Spacer(Modifier.height(12.dp))
                     Text(
-                        text = if (allVideos.isEmpty()) stringResource(R.string.no_videos_title)
-                        else stringResource(R.string.no_filter_matches),
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center
+                        text = if (filteredVideos.size == 1) stringResource(R.string.video_count_one)
+                        else stringResource(R.string.videos_count, filteredVideos.size),
+                        color = KuroColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
                     )
-                    if (allVideos.isEmpty()) {
-                        Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = " • ${sortFieldLabel(sortField)}",
+                        color = KuroColors.TextTertiary,
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier
+                            .kuroPressScale(0.92f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(KuroColors.SurfaceChip)
+                            .border(0.7.dp, KuroColors.Hairline, RoundedCornerShape(10.dp))
+                            .clickable(onClick = onToggleGridMode)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        KuroMorphIcon(
+                            icon = if (settings.gridMode) Icons.Rounded.GridView else Icons.Rounded.ViewAgenda,
+                            contentDescription = "Toggle layout",
+                            tint = Color.White,
+                            size = 15.dp
+                        )
+                        AnimatedContent(
+                            targetState = settings.gridMode,
+                            transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
+                            label = "layoutText"
+                        ) { isGrid ->
+                            Text(
+                                text = if (isGrid) "2×2" else stringResource(R.string.list_view),
+                                color = Color.White,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (selectedFilter == FilterChip.ALL && inProgressVideos.isNotEmpty()) {
+                item(key = "continue_header") {
+                    Text(
+                        text = stringResource(R.string.continue_watching),
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+                    )
+                }
+                item(key = "continue_row") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    ) {
+                        items(inProgressVideos, key = { "cw_${it.id}" }) { vid ->
+                            ContinueWatchingCard(
+                                video = vid,
+                                progressFraction = LibraryFilterEngine.progressFraction(vid, library),
+                                isFavorite = vid.id in library.favoriteIds,
+                                onClick = { onPlayVideo(vid, filteredVideos.ifEmpty { allVideos }) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (filteredVideos.isEmpty() && !isScanning) {
+                item(key = "empty") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 28.dp, vertical = 64.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(Icons.Rounded.VideoLibrary, contentDescription = null, tint = KuroColors.TextTertiary, modifier = Modifier.size(44.dp))
+                        Spacer(Modifier.height(12.dp))
                         Text(
-                            text = stringResource(R.string.no_videos_body),
-                            color = KuroColors.TextSecondary,
-                            fontSize = 13.sp,
+                            text = if (allVideos.isEmpty()) stringResource(R.string.no_videos_title)
+                            else stringResource(R.string.no_filter_matches),
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
                         )
+                        if (allVideos.isEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.no_videos_body),
+                                color = KuroColors.TextSecondary,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
-            }
-        } else if (settings.gridMode) {
-            // Crisp 2×2 Video Grid
-            items(chunkedPairs, key = { pair -> "grid_${pair.first().id}" }) { pair ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    pair.forEach { video ->
-                        val progress = LibraryFilterEngine.progressFraction(video, library)
-                        val isFav = video.id in library.favoriteIds
-                        val isWatched = video.id in library.watchedIds || progress >= 0.92f
-                        YouTubeGridCard(
-                            video = video,
-                            progressFraction = progress,
-                            isFavorite = isFav,
-                            isWatched = isWatched,
-                            showResolutionBadge = settings.showResolutionBadge,
-                            onClick = { onPlayVideo(video, filteredVideos) },
-                            onMoreClick = { onVideoMore(video) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (pair.size == 1) {
-                        Spacer(Modifier.weight(1f))
+            } else if (settings.gridMode) {
+                items(chunkedPairs, key = { pair -> "grid_${pair.first().id}" }) { pair ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { video ->
+                            val progress = LibraryFilterEngine.progressFraction(video, library)
+                            val isFav = video.id in library.favoriteIds
+                            val isWatched = video.id in library.watchedIds || progress >= 0.92f
+                            YouTubeGridCard(
+                                video = video,
+                                progressFraction = progress,
+                                isFavorite = isFav,
+                                isWatched = isWatched,
+                                showResolutionBadge = settings.showResolutionBadge,
+                                onClick = { onPlayVideo(video, filteredVideos) },
+                                onMoreClick = { onVideoMore(video) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-            }
-        } else {
-            // Modern rounded YouTube full-width feed cards
-            items(filteredVideos, key = { it.id }) { video ->
-                val progress = LibraryFilterEngine.progressFraction(video, library)
-                val isFav = video.id in library.favoriteIds
-                val isWatched = video.id in library.watchedIds || progress >= 0.92f
-                YouTubeVideoCard(
-                    video = video,
-                    progressFraction = progress,
-                    isFavorite = isFav,
-                    isWatched = isWatched,
-                    showResolutionBadge = settings.showResolutionBadge,
-                    onClick = { onPlayVideo(video, filteredVideos) },
-                    onMoreClick = { onVideoMore(video) }
-                )
+            } else {
+                items(filteredVideos, key = { it.id }) { video ->
+                    val progress = LibraryFilterEngine.progressFraction(video, library)
+                    val isFav = video.id in library.favoriteIds
+                    val isWatched = video.id in library.watchedIds || progress >= 0.92f
+                    YouTubeVideoCard(
+                        video = video,
+                        progressFraction = progress,
+                        isFavorite = isFav,
+                        isWatched = isWatched,
+                        showResolutionBadge = settings.showResolutionBadge,
+                        onClick = { onPlayVideo(video, filteredVideos) },
+                        onMoreClick = { onVideoMore(video) }
+                    )
+                }
             }
         }
     }

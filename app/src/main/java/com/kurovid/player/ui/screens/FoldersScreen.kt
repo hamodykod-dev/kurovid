@@ -28,6 +28,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +69,10 @@ fun FoldersScreen(
     allVideos: List<VideoItem>,
     library: LibrarySnapshot,
     settings: KuroSettings,
+    isScanning: Boolean,
+    topPaddingDp: Int,
     bottomPaddingDp: Int,
+    onRefresh: () -> Unit,
     onPlayVideo: (VideoItem, List<VideoItem>) -> Unit,
     onVideoMore: (VideoItem) -> Unit
 ) {
@@ -78,151 +84,167 @@ fun FoldersScreen(
         folders.find { it.path == activeFolderPath }
     }
     val accent = LocalKuroAccent.current
+    val refreshState = rememberPullToRefreshState()
 
     BackHandler(enabled = activeFolder != null) {
         activeFolderPath = null
     }
 
-    if (activeFolder != null) {
-        val pairs = activeFolder.videos.chunked(2)
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(KuroColors.Black),
-            contentPadding = PaddingValues(bottom = bottomPaddingDp.dp)
-        ) {
-            item(key = "folder_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    KuroIconButton(onClick = { activeFolderPath = null }, size = 40.dp) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = activeFolder.name,
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${activeFolder.count} • ${FormatUtils.formatFileSize(activeFolder.totalSizeBytes)} • ${FormatUtils.formatDuration(activeFolder.totalDurationMs)}",
-                            color = KuroColors.TextSecondary,
-                            fontSize = 12.sp
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            activeFolder.videos.firstOrNull()?.let {
-                                onPlayVideo(it, activeFolder.videos)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accent,
-                            contentColor = if (accent == KuroColors.Chrome) Color.Black else Color.White
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        modifier = Modifier.kuroPressScale(0.93f).padding(end = 6.dp)
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.play_all), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            if (settings.gridMode) {
-                items(pairs, key = { p -> "fg_${p.first().id}" }) { pair ->
+    PullToRefreshBox(
+        isRefreshing = isScanning,
+        onRefresh = onRefresh,
+        state = refreshState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = refreshState,
+                isRefreshing = isScanning,
+                containerColor = Color(0xEB18181E),
+                color = accent,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = (topPaddingDp + 6).dp)
+            )
+        },
+        modifier = Modifier
+            .fillMaxSize()
+            .background(KuroColors.Black)
+    ) {
+        if (activeFolder != null) {
+            val pairs = activeFolder.videos.chunked(2)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = topPaddingDp.dp, bottom = bottomPaddingDp.dp)
+            ) {
+                item(key = "folder_header") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        pair.forEach { video ->
-                            val prog = LibraryFilterEngine.progressFraction(video, library)
-                            YouTubeGridCard(
-                                video = video,
-                                progressFraction = prog,
-                                isFavorite = video.id in library.favoriteIds,
-                                isWatched = video.id in library.watchedIds || prog >= 0.92f,
-                                showResolutionBadge = settings.showResolutionBadge,
-                                onClick = { onPlayVideo(video, activeFolder.videos) },
-                                onMoreClick = { onVideoMore(video) },
-                                modifier = Modifier.weight(1f)
+                        KuroIconButton(onClick = { activeFolderPath = null }, size = 40.dp) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = activeFolder.name,
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${activeFolder.count} • ${FormatUtils.formatFileSize(activeFolder.totalSizeBytes)} • ${FormatUtils.formatDuration(activeFolder.totalDurationMs)}",
+                                color = KuroColors.TextSecondary,
+                                fontSize = 12.sp
                             )
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = {
+                                activeFolder.videos.firstOrNull()?.let {
+                                    onPlayVideo(it, activeFolder.videos)
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accent,
+                                contentColor = if (accent == KuroColors.Chrome) Color.Black else Color.White
+                            ),
+                            shape = RoundedCornerShape(20.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.kuroPressScale(0.93f).padding(end = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.play_all), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-            } else {
-                items(activeFolder.videos, key = { it.id }) { video ->
-                    CompactVideoRow(
-                        video = video,
-                        progressFraction = LibraryFilterEngine.progressFraction(video, library),
-                        isFavorite = video.id in library.favoriteIds,
-                        showResolutionBadge = settings.showResolutionBadge,
-                        onClick = { onPlayVideo(video, activeFolder.videos) },
-                        onMoreClick = { onVideoMore(video) }
-                    )
-                }
-            }
-        }
-        return
-    }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(KuroColors.Black),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomPaddingDp.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item(key = "folders_title") {
-            Text(
-                text = stringResource(R.string.folders_title),
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)
-            )
-        }
-
-        if (folders.isEmpty()) {
-            item(key = "folders_empty") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 64.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(Icons.Rounded.Folder, contentDescription = null, tint = KuroColors.TextTertiary, modifier = Modifier.size(44.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text(stringResource(R.string.folders_empty), color = KuroColors.TextSecondary, fontSize = 14.sp)
+                if (settings.gridMode) {
+                    items(pairs, key = { p -> "fg_${p.first().id}" }) { pair ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            pair.forEach { video ->
+                                val prog = LibraryFilterEngine.progressFraction(video, library)
+                                YouTubeGridCard(
+                                    video = video,
+                                    progressFraction = prog,
+                                    isFavorite = video.id in library.favoriteIds,
+                                    isWatched = video.id in library.watchedIds || prog >= 0.92f,
+                                    showResolutionBadge = settings.showResolutionBadge,
+                                    onClick = { onPlayVideo(video, activeFolder.videos) },
+                                    onMoreClick = { onVideoMore(video) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    items(activeFolder.videos, key = { it.id }) { video ->
+                        CompactVideoRow(
+                            video = video,
+                            progressFraction = LibraryFilterEngine.progressFraction(video, library),
+                            isFavorite = video.id in library.favoriteIds,
+                            showResolutionBadge = settings.showResolutionBadge,
+                            onClick = { onPlayVideo(video, activeFolder.videos) },
+                            onMoreClick = { onVideoMore(video) }
+                        )
+                    }
                 }
             }
         } else {
-            val folderPairs = folders.chunked(2)
-            items(folderPairs, key = { pair -> "fl_${pair.first().path}" }) { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    pair.forEach { folder ->
-                        FolderGridCard(
-                            folder = folder,
-                            onClick = { activeFolderPath = folder.path },
-                            modifier = Modifier.weight(1f)
-                        )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = (topPaddingDp + 8).dp, bottom = bottomPaddingDp.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item(key = "folders_title") {
+                    Text(
+                        text = stringResource(R.string.folders_title),
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
+                    )
+                }
+
+                if (folders.isEmpty()) {
+                    item(key = "folders_empty") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 64.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(Icons.Rounded.Folder, contentDescription = null, tint = KuroColors.TextTertiary, modifier = Modifier.size(44.dp))
+                            Spacer(Modifier.height(10.dp))
+                            Text(stringResource(R.string.folders_empty), color = KuroColors.TextSecondary, fontSize = 14.sp)
+                        }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                } else {
+                    val folderPairs = folders.chunked(2)
+                    items(folderPairs, key = { pair -> "fl_${pair.first().path}" }) { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            pair.forEach { folder ->
+                                FolderGridCard(
+                                    folder = folder,
+                                    onClick = { activeFolderPath = folder.path },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }

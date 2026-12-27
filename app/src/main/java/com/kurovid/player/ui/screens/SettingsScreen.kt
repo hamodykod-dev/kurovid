@@ -266,16 +266,6 @@ fun SettingsScreen(
                 }
             }
             item {
-                SettingToggle(stringResource(R.string.settings_horiz_scrub), settings.horizontalSwipeSeek) { v ->
-                    onUpdateSettings { it.copy(horizontalSwipeSeek = v) }
-                }
-            }
-            item {
-                SettingToggle(stringResource(R.string.settings_long_press_2x), settings.longPress2x) { v ->
-                    onUpdateSettings { it.copy(longPress2x = v) }
-                }
-            }
-            item {
                 SettingToggle(stringResource(R.string.settings_haptics), settings.hapticsEnabled) { v ->
                     onUpdateSettings { it.copy(hapticsEnabled = v) }
                 }

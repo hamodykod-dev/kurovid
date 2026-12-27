@@ -67,11 +67,11 @@ object FormatUtils {
         val longSide = maxOf(width, height)
         return when {
             shortSide >= 2160 || longSide >= 3840 -> "4K"
-            shortSide >= 1440 || longSide >= 2560 -> "2K"
+            shortSide >= 1440 -> "2K"
             shortSide >= 1080 || longSide >= 1920 -> "1080p"
             shortSide >= 720 || longSide >= 1280 -> "720p"
             shortSide >= 480 -> "480p"
-            else -> "SD"
+            else -> "${shortSide}p"
         }
     }
 

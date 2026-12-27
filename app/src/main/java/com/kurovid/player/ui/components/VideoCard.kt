@@ -389,12 +389,12 @@ fun CompactVideoRow(
             .kuroPressScale(0.975f)
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isActive) KuroColors.SurfaceElevated else Color.Transparent)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isActive) Color(0xCC18181E) else Color.Transparent)
             .border(
-                width = if (isActive) 0.8.dp else 0.dp,
-                color = if (isActive) accent.copy(alpha = 0.45f) else Color.Transparent,
-                shape = RoundedCornerShape(12.dp)
+                width = if (isActive) 0.9.dp else 0.dp,
+                color = if (isActive) Color(0x38FFFFFF) else Color.Transparent,
+                shape = RoundedCornerShape(14.dp)
             )
             .clickable(onClick = onClick)
             .padding(start = 6.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),

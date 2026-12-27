@@ -80,8 +80,10 @@ fun VideoOptionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = KuroColors.SurfaceElevated,
-        contentColor = Color.White
+        containerColor = Color(0xE8101014),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -178,8 +180,10 @@ fun SortSheet(
     val accent = LocalKuroAccent.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = KuroColors.SurfaceElevated,
-        contentColor = Color.White
+        containerColor = Color(0xE8101014),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 0.dp
     ) {
         Column(modifier = Modifier.padding(bottom = 24.dp)) {
             Text(
@@ -270,8 +274,10 @@ fun PlaylistPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = KuroColors.SurfaceElevated,
-        contentColor = Color.White
+        containerColor = Color(0xE8101014),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier

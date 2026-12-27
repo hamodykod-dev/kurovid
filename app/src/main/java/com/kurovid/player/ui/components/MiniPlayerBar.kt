@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -52,11 +51,12 @@ import com.kurovid.player.ui.theme.KuroColors
 import com.kurovid.player.ui.theme.LocalKuroAccent
 import com.kurovid.player.ui.theme.LocalKuroAccentEnd
 import com.kurovid.player.ui.theme.accentBrush
+import dev.chrisbanes.haze.HazeState
 import kotlin.math.abs
 
 /**
- * Current 2025/2026 YouTube-inspired floating pill Mini-Player with rounded corners,
- * frosted hairline border, gradient progress bar, icon morphing, and GPU-smooth swipe gestures.
+ * Floating Glassmorphism Mini-Player powered by Haze GPU backdrop blur,
+ * specular glass rim, gradient progress track, and swipe-to-dismiss / drag-up-to-expand gestures.
  */
 @Composable
 fun MiniPlayerBar(
@@ -64,6 +64,7 @@ fun MiniPlayerBar(
     isPlaying: Boolean,
     positionMs: Long,
     durationMs: Long,
+    hazeState: HazeState,
     onExpand: () -> Unit,
     onTogglePlay: () -> Unit,
     onClose: () -> Unit,
@@ -81,28 +82,33 @@ fun MiniPlayerBar(
         label = "miniX"
     )
     val animY by animateFloatAsState(
-        targetValue = dragY.coerceAtMost(0f) * 0.45f,
+        targetValue = dragY * 0.45f,
         animationSpec = spring(stiffness = Spring.StiffnessMedium, dampingRatio = 0.8f),
         label = "miniY"
     )
     val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+    val pillShape = RoundedCornerShape(18.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
             .graphicsLayer {
                 translationX = animX
                 translationY = animY
-                alpha = (1f - (abs(animX) / 420f)).coerceIn(0.25f, 1f)
+                alpha = (1f - (abs(animX) / 400f) - (dragY.coerceAtLeast(0f) / 360f)).coerceIn(0.2f, 1f)
             }
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xF0151515))
-            .border(0.8.dp, Color(0x26FFFFFF), RoundedCornerShape(16.dp))
+            .kuroGlassSurface(
+                hazeState = hazeState,
+                shape = pillShape,
+                blurRadius = 28.dp,
+                tintAlpha = 0.60f,
+                rimTopAlpha = 0.34f
+            )
             .pointerInput(video.id) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
-                        if (abs(dragX) > 200f) onClose()
+                        if (abs(dragX) > 190f) onClose()
                         dragX = 0f
                     },
                     onDragCancel = { dragX = 0f },
@@ -113,6 +119,7 @@ fun MiniPlayerBar(
                 detectVerticalDragGestures(
                     onDragEnd = {
                         if (dragY < -55f) onExpand()
+                        else if (dragY > 110f) onClose()
                         dragY = 0f
                     },
                     onDragCancel = { dragY = 0f },
@@ -132,17 +139,12 @@ fun MiniPlayerBar(
                 modifier = Modifier
                     .width(88.dp)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(Color.Black),
                 contentAlignment = Alignment.Center
             ) {
                 if (video.isStream) {
-                    Icon(
-                        imageVector = Icons.Rounded.Wifi,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
                 } else {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
@@ -168,11 +170,8 @@ fun MiniPlayerBar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (durationMs > 0L) {
-                        "${video.folderName} • ${FormatUtils.formatDuration(positionMs)}"
-                    } else {
-                        video.folderName
-                    },
+                    text = if (durationMs > 0L) "${video.folderName} • ${FormatUtils.formatDuration(positionMs)}"
+                    else video.folderName,
                     color = KuroColors.TextSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -189,16 +188,10 @@ fun MiniPlayerBar(
                 )
             }
             KuroIconButton(onClick = onClose, size = 36.dp) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close",
-                    tint = KuroColors.TextSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = KuroColors.TextSecondary, modifier = Modifier.size(20.dp))
             }
         }
 
-        // Modern gradient progress track inset inside the pill
         Box(
             modifier = Modifier
                 .fillMaxWidth()

@@ -31,8 +31,6 @@ class PreferencesStore(private val context: Context) {
         val BACKGROUND_PLAY = booleanPreferencesKey("background_play")
         val CONTROLS_TIMEOUT = longPreferencesKey("controls_timeout_ms")
         val DOUBLE_TAP_SEEK = intPreferencesKey("double_tap_seek_sec")
-        val HORIZ_SWIPE_SEEK = booleanPreferencesKey("horizontal_swipe_seek")
-        val LONG_PRESS_2X = booleanPreferencesKey("long_press_2x")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val SUB_SIZE = floatPreferencesKey("subtitle_size_sp")
         val SUB_BG = floatPreferencesKey("subtitle_bg_opacity")
@@ -57,8 +55,6 @@ class PreferencesStore(private val context: Context) {
         backgroundPlay = prefs[Keys.BACKGROUND_PLAY] ?: true,
         controlsTimeoutMs = prefs[Keys.CONTROLS_TIMEOUT] ?: 3500L,
         doubleTapSeekSec = prefs[Keys.DOUBLE_TAP_SEEK] ?: 10,
-        horizontalSwipeSeek = prefs[Keys.HORIZ_SWIPE_SEEK] ?: true,
-        longPress2x = prefs[Keys.LONG_PRESS_2X] ?: true,
         hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
         subtitleSizeSp = prefs[Keys.SUB_SIZE] ?: 19f,
         subtitleBgOpacity = prefs[Keys.SUB_BG] ?: 0.65f,
@@ -85,8 +81,6 @@ class PreferencesStore(private val context: Context) {
             prefs[Keys.BACKGROUND_PLAY] = updated.backgroundPlay
             prefs[Keys.CONTROLS_TIMEOUT] = updated.controlsTimeoutMs
             prefs[Keys.DOUBLE_TAP_SEEK] = updated.doubleTapSeekSec
-            prefs[Keys.HORIZ_SWIPE_SEEK] = updated.horizontalSwipeSeek
-            prefs[Keys.LONG_PRESS_2X] = updated.longPress2x
             prefs[Keys.HAPTICS] = updated.hapticsEnabled
             prefs[Keys.SUB_SIZE] = updated.subtitleSizeSp
             prefs[Keys.SUB_BG] = updated.subtitleBgOpacity

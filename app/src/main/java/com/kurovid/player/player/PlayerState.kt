@@ -52,10 +52,18 @@ data class ActivePlaybackState(
     val durationMs: Long = 0L,
     val playbackSpeed: Float = 1.0f,
     val errorMessage: String? = null,
+    val videoWidth: Int = 0,
+    val videoHeight: Int = 0,
+    val pixelAspectRatio: Float = 1f,
     val videoTracks: List<TrackOption> = emptyList(),
     val audioTracks: List<TrackOption> = emptyList(),
     val subtitleTracks: List<TrackOption> = emptyList(),
     val subtitlesEnabled: Boolean = false,
     val externalSubtitle: ExternalSubtitle? = null,
     val techStats: VideoTechStats = VideoTechStats()
-)
+) {
+    val nativeAspectRatio: Float
+        get() = if (videoWidth > 0 && videoHeight > 0) {
+            ((videoWidth * pixelAspectRatio) / videoHeight.toFloat()).coerceIn(0.56f, 2.4f)
+        } else 16f / 9f
+}

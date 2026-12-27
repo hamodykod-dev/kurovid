@@ -92,6 +92,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -120,6 +121,7 @@ import com.kurovid.player.ui.components.CompactVideoRow
 import com.kurovid.player.ui.components.KuroIconButton
 import com.kurovid.player.ui.components.KuroMorphIcon
 import com.kurovid.player.ui.components.VideoInfoDialog
+import com.kurovid.player.ui.components.kuroFrostedOverlay
 import com.kurovid.player.ui.components.kuroPressScale
 import com.kurovid.player.ui.theme.KuroColors
 import com.kurovid.player.ui.theme.LocalKuroAccent
@@ -131,10 +133,12 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * Modern 2025/2026 YouTube-inspired Watch Player:
- * - No in-player brightness/volume swipe controls (clean, accidental-touch-free)
- * - Live vertical drag-down anywhere on the video smoothly morphs toward Mini-Player (or exits fullscreen)
- * - Frosted circular pills, gradient red-to-magenta seekbar, icon morphing, and GPU press animations
+ * KUROVID v3.0 YouTube Premium-inspired Watch Player:
+ * - Zero accidental hold/drag seeking or brightness/volume swipes
+ * - Zero "Resumed from..." popup pill
+ * - Native original video resolution & live aspect ratio
+ * - Velocity-aware YouTube Premium vertical swipe-down to smoothly minimize (portrait) or exit fullscreen
+ * - Glassmorphism floating pill controls with dynamic subtitle clearance in fullscreen
  */
 @Composable
 fun WatchPlayerScreen(
@@ -152,7 +156,6 @@ fun WatchPlayerScreen(
     sleepMode: SleepTimerMode,
     sleepRemainingSec: Long,
     audioBoostPercent: Int,
-    resumeNoticeMs: Long?,
     framePreviewLoader: FramePreviewLoader,
     onMinimize: () -> Unit,
     onToggleFullscreen: () -> Unit,
@@ -162,8 +165,6 @@ fun WatchPlayerScreen(
     onSeekBy: (Long) -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    onStartBoost2x: () -> Unit,
-    onStopBoost2x: () -> Unit,
     onSelectSpeed: (Float) -> Unit,
     onSelectQuality: (TrackOption) -> Unit,
     onSelectAudio: (TrackOption) -> Unit,
@@ -186,7 +187,6 @@ fun WatchPlayerScreen(
     onEnterPip: () -> Unit,
     onShare: (VideoItem) -> Unit,
     onRetry: () -> Unit,
-    onDismissResume: () -> Unit,
     onQueueVideoMore: (VideoItem) -> Unit
 ) {
     val view = LocalView.current
@@ -200,26 +200,36 @@ fun WatchPlayerScreen(
     var scrubBarPreviewMs by remember { mutableLongStateOf(0L) }
     var showRemaining by remember { mutableStateOf(false) }
     var showUnlockPill by remember { mutableStateOf(false) }
-    var isBoosting2x by remember { mutableStateOf(false) }
 
     var doubleTapSide by remember { mutableStateOf<SeekRippleSide?>(null) }
     var doubleTapTotalSec by remember { mutableIntStateOf(0) }
     var doubleTapJob by remember { mutableStateOf<Job?>(null) }
 
-    var horizScrubActive by remember { mutableStateOf(false) }
-    var horizScrubStartMs by remember { mutableLongStateOf(0L) }
-    var horizScrubTargetMs by remember { mutableLongStateOf(0L) }
-    var horizScrubDeltaMs by remember { mutableLongStateOf(0L) }
-
-    // Live vertical drag-to-minimize / exit-fullscreen progress
-    var verticalDragOffsetY by remember { mutableFloatStateOf(0f) }
-    val animatedDragY by animateFloatAsState(
-        targetValue = verticalDragOffsetY,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.88f),
-        label = "watchDragY"
+    // YouTube Premium live vertical swipe-down minimize state
+    var dragY by remember { mutableFloatStateOf(0f) }
+    var isDraggingDown by remember { mutableStateOf(false) }
+    val animDragY by animateFloatAsState(
+        targetValue = dragY,
+        animationSpec = if (isDraggingDown) {
+            spring(stiffness = Spring.StiffnessHigh, dampingRatio = 1f)
+        } else {
+            spring(stiffness = 380f, dampingRatio = 0.84f)
+        },
+        label = "ytDragY"
     )
-    val dragProgress = (animatedDragY / 480f).coerceIn(0f, 1f)
-    val cornerDp by animateDpAsState(targetValue = if (dragProgress > 0.04f) (20f * dragProgress).dp else 0.dp, label = "watchCorner")
+    val collapseFraction = (animDragY / 560f).coerceIn(0f, 1f)
+    val sheetCornerDp by animateDpAsState(
+        targetValue = if (collapseFraction > 0.02f) (24f * collapseFraction).dp else 0.dp,
+        label = "ytCorner"
+    )
+
+    // Native video aspect ratio (smoothly animated per video)
+    val targetNativeRatio = playbackState.nativeAspectRatio.coerceIn(0.66f, 2.35f)
+    val smoothAspectRatio by animateFloatAsState(
+        targetValue = targetNativeRatio,
+        animationSpec = tween(220),
+        label = "nativeRatio"
+    )
 
     var centerPillText by remember { mutableStateOf<String?>(null) }
     var centerPillJob by remember { mutableStateOf<Job?>(null) }
@@ -246,7 +256,7 @@ fun WatchPlayerScreen(
 
     LaunchedEffect(showUnlockPill) {
         if (showUnlockPill) {
-            delay(2500L)
+            delay(2400L)
             showUnlockPill = false
         }
     }
@@ -263,7 +273,7 @@ fun WatchPlayerScreen(
         centerPillJob?.cancel()
         centerPillText = label
         centerPillJob = scope.launch {
-            delay(1050L)
+            delay(950L)
             centerPillText = null
         }
     }
@@ -289,7 +299,7 @@ fun WatchPlayerScreen(
         Box(
             modifier = vpModifier
                 .background(Color.Black)
-                .pointerInput(isLocked, settings.doubleTapSeekSec, settings.longPress2x) {
+                .pointerInput(isLocked, settings.doubleTapSeekSec) {
                     detectTapGestures(
                         onTap = {
                             if (isLocked) {
@@ -312,53 +322,37 @@ fun WatchPlayerScreen(
                                     controlsVisible = true
                                 }
                             }
-                        },
-                        onLongPress = {
-                            if (!isLocked && settings.longPress2x) {
-                                isBoosting2x = true
-                                if (settings.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onStartBoost2x()
-                            }
-                        },
-                        onPress = {
-                            tryAwaitRelease()
-                            if (isBoosting2x) {
-                                isBoosting2x = false
-                                onStopBoost2x()
-                            }
                         }
                     )
                 }
-                .pointerInput(isLocked, settings.horizontalSwipeSeek, playbackState.durationMs, isFullscreen) {
+                // Only two clean, non-annoying gestures: vertical drag down (YouTube Premium minimize/exit) & pinch zoom
+                .pointerInput(isLocked, isFullscreen) {
                     awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(requireUnconsumed = false)
                         if (isLocked) return@awaitEachGesture
 
+                        val velocityTracker = VelocityTracker()
+                        velocityTracker.addPosition(down.uptimeMillis, down.position)
                         var totalDx = 0f
                         var totalDy = 0f
-                        var gestureMode = 0 // 0=none, 1=horiz scrub, 2=vertical minimize/exit fullscreen, 3=pinch
+                        var mode = 0 // 0=none, 1=vertical drag down, 2=pinch
                         var lastZoomAt = 0L
-                        val slop = 18f
 
                         while (true) {
                             val event = awaitPointerEvent()
                             val pressedCount = event.changes.count { it.pressed }
                             if (pressedCount == 0) {
-                                when (gestureMode) {
-                                    1 -> {
-                                        horizScrubActive = false
-                                        onSeekTo(horizScrubTargetMs)
-                                    }
-                                    2 -> {
-                                        if (!isFullscreen && verticalDragOffsetY > 175f) {
-                                            verticalDragOffsetY = 0f
-                                            onMinimize()
-                                        } else if (isFullscreen && totalDy > 150f) {
-                                            verticalDragOffsetY = 0f
-                                            onToggleFullscreen()
-                                        } else {
-                                            verticalDragOffsetY = 0f
-                                        }
+                                if (mode == 1) {
+                                    val velocityY = velocityTracker.calculateVelocity().y
+                                    isDraggingDown = false
+                                    if (!isFullscreen && (dragY > 210f || velocityY > 560f)) {
+                                        dragY = 0f
+                                        onMinimize()
+                                    } else if (isFullscreen && (dragY > 150f || velocityY > 520f)) {
+                                        dragY = 0f
+                                        onToggleFullscreen()
+                                    } else {
+                                        dragY = 0f
                                     }
                                 }
                                 break
@@ -367,50 +361,32 @@ fun WatchPlayerScreen(
                             if (pressedCount >= 2) {
                                 val zoom = event.calculateZoom()
                                 val now = System.currentTimeMillis()
-                                if (abs(zoom - 1f) > 0.08f && now - lastZoomAt > 480L) {
-                                    gestureMode = 3
+                                if (abs(zoom - 1f) > 0.09f && now - lastZoomAt > 500L) {
+                                    mode = 2
+                                    isDraggingDown = false
+                                    dragY = 0f
                                     lastZoomAt = now
                                     val nextMode = if (zoom > 1f) AspectMode.CROP else AspectMode.FIT
                                     onSetAspect(nextMode)
-                                    triggerCenterPill(if (nextMode == AspectMode.CROP) "ZOOM / CROP" else "FIT")
+                                    triggerCenterPill(if (nextMode == AspectMode.CROP) "ZOOM" else "FIT")
                                 }
                                 continue
                             }
 
                             val change = event.changes.firstOrNull() ?: continue
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
                             val delta = change.positionChange()
                             totalDx += delta.x
                             totalDy += delta.y
 
-                            if (gestureMode == 0) {
-                                if (abs(totalDx) > slop && abs(totalDx) > abs(totalDy) * 1.25f) {
-                                    if (settings.horizontalSwipeSeek && playbackState.durationMs > 0L) {
-                                        gestureMode = 1
-                                        horizScrubActive = true
-                                        horizScrubStartMs = playbackState.positionMs
-                                        horizScrubTargetMs = playbackState.positionMs
-                                        horizScrubDeltaMs = 0L
-                                    }
-                                } else if (totalDy > slop && abs(totalDy) > abs(totalDx) * 1.3f) {
-                                    gestureMode = 2
-                                }
+                            if (mode == 0 && totalDy > 20f && totalDy > abs(totalDx) * 1.45f) {
+                                mode = 1
+                                isDraggingDown = true
                             }
 
-                            when (gestureMode) {
-                                1 -> {
-                                    change.consume()
-                                    val msPerPx = (playbackState.durationMs.coerceAtLeast(30_000L).toFloat() / (size.width * 1.8f))
-                                        .coerceIn(80f, 380f)
-                                    horizScrubDeltaMs = (totalDx * msPerPx).toLong()
-                                    horizScrubTargetMs = (horizScrubStartMs + horizScrubDeltaMs)
-                                        .coerceIn(0L, playbackState.durationMs)
-                                }
-                                2 -> {
-                                    change.consume()
-                                    if (!isFullscreen) {
-                                        verticalDragOffsetY = totalDy.coerceIn(0f, 480f)
-                                    }
-                                }
+                            if (mode == 1) {
+                                change.consume()
+                                dragY = totalDy.coerceIn(0f, 560f)
                             }
                         }
                     }
@@ -435,9 +411,7 @@ fun WatchPlayerScreen(
                     }
                 },
                 update = { pv ->
-                    if (pv.player !== player) {
-                        pv.player = player
-                    }
+                    if (pv.player !== player) pv.player = player
                     pv.resizeMode = when (aspectMode) {
                         AspectMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                         AspectMode.FILL, AspectMode.RATIO_16_9, AspectMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -445,6 +419,10 @@ fun WatchPlayerScreen(
                     }
                     pv.subtitleView?.let { sv ->
                         sv.setFractionalTextSize(0.0533f * (settings.subtitleSizeSp / 19f))
+                        // Push subtitles smoothly above fullscreen controls so they NEVER overlap!
+                        sv.setBottomPaddingFraction(
+                            if (isFullscreen && controlsVisible && !isLocked) 0.25f else 0.06f
+                        )
                         val bgAlpha = (settings.subtitleBgOpacity * 255).toInt().coerceIn(0, 255)
                         val bgColor = AndroidColor.argb(bgAlpha, 0, 0, 0)
                         val fgColor = settings.subtitleColor.hex.toInt()
@@ -475,35 +453,10 @@ fun WatchPlayerScreen(
                 )
             }
 
-            SpeedBoostPill(
-                visible = isBoosting2x,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
-            )
-
-            HorizontalScrubPill(
-                visible = horizScrubActive,
-                targetMs = horizScrubTargetMs,
-                deltaMs = horizScrubDeltaMs,
-                durationMs = playbackState.durationMs,
-                modifier = Modifier.align(Alignment.Center)
-            )
-
             CenterStatusPill(
-                visible = centerPillText != null && !horizScrubActive && !isBoosting2x,
+                visible = centerPillText != null,
                 text = centerPillText.orEmpty(),
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp)
-            )
-
-            ResumeNoticePill(
-                positionMs = if (!isLocked && !isBoosting2x) resumeNoticeMs else null,
-                onStartOver = {
-                    onDismissResume()
-                    onSeekTo(0L)
-                },
-                onDismiss = onDismissResume,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = if (isFullscreen) 120.dp else 44.dp)
             )
 
             if (isLocked) {
@@ -517,7 +470,7 @@ fun WatchPlayerScreen(
                 )
             }
 
-            // Modern YouTube Controls Overlay
+            // Glassmorphism YouTube Controls Overlay
             AnimatedVisibility(
                 visible = controlsVisible && !isLocked && playbackState.errorMessage == null,
                 enter = fadeIn(tween(150)),
@@ -529,34 +482,48 @@ fun WatchPlayerScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0f to Color(0xCC000000),
-                                0.3f to Color(0x40000000),
-                                0.7f to Color(0x40000000),
-                                1f to Color(0xD9000000)
+                                0f to Color(0xC8000000),
+                                0.30f to Color(0x38000000),
+                                0.68f to Color(0x38000000),
+                                1f to Color(0xD8000000)
                             )
                         )
                 ) {
-                    // Top bar — frosted circular icon controls
+                    // Subtle YouTube Premium drag handle bar at top center in portrait
+                    if (!isFullscreen) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 8.dp)
+                                .width(34.dp)
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color.White.copy(alpha = 0.42f))
+                        )
+                    }
+
+                    // Top bar — frosted glass pill controls
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
                             .padding(horizontal = 10.dp, vertical = if (isFullscreen) 12.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         KuroIconButton(
                             onClick = { if (isFullscreen) onToggleFullscreen() else onMinimize() },
                             size = 38.dp,
-                            modifier = Modifier.background(Color(0x44000000), CircleShape)
+                            modifier = Modifier.kuroFrostedOverlay(CircleShape, Color(0x70141418), rimTopAlpha = 0.25f)
                         ) {
                             Icon(
                                 imageVector = if (isFullscreen) Icons.Rounded.CloseFullscreen else Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = "Minimize",
                                 tint = Color.White,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
+
                         if (isFullscreen) {
                             Spacer(Modifier.width(6.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -568,12 +535,12 @@ fun WatchPlayerScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = video.folderName,
-                                    color = Color(0xCCFFFFFF),
-                                    fontSize = 11.5.sp,
-                                    maxLines = 1
-                                )
+                                val subMeta = buildString {
+                                    append(video.folderName)
+                                    FormatUtils.formatResolutionBadge(playbackState.videoWidth, playbackState.videoHeight)
+                                        ?.let { append(" • $it") }
+                                }
+                                Text(text = subMeta, color = Color(0xCCFFFFFF), fontSize = 11.5.sp, maxLines = 1)
                             }
                         } else {
                             Spacer(Modifier.weight(1f))
@@ -598,78 +565,76 @@ fun WatchPlayerScreen(
                             }
                         }
 
-                        KuroIconButton(
-                            onClick = {
-                                if (playbackState.subtitleTracks.any { !it.isOff }) {
-                                    onToggleSubtitleQuick()
-                                } else {
-                                    sheetPage = PlayerSheetPage.SUBTITLES
-                                }
-                            },
-                            size = 36.dp
+                        Row(
+                            modifier = Modifier
+                                .kuroFrostedOverlay(RoundedCornerShape(20.dp), Color(0x6B121216), rimTopAlpha = 0.25f)
+                                .padding(horizontal = 2.dp, vertical = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                KuroMorphIcon(
-                                    icon = if (playbackState.subtitlesEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
-                                    contentDescription = "Subtitles",
-                                    tint = Color.White,
-                                    size = 21.dp
-                                )
-                                if (playbackState.subtitlesEnabled) {
-                                    Spacer(Modifier.height(1.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .width(15.dp)
-                                            .height(2.dp)
-                                            .background(accentBrush(accent, accentEnd))
+                            KuroIconButton(
+                                onClick = {
+                                    if (playbackState.subtitleTracks.any { !it.isOff }) onToggleSubtitleQuick()
+                                    else sheetPage = PlayerSheetPage.SUBTITLES
+                                },
+                                size = 34.dp
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    KuroMorphIcon(
+                                        icon = if (playbackState.subtitlesEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
+                                        contentDescription = "Subtitles",
+                                        tint = Color.White,
+                                        size = 20.dp
                                     )
+                                    if (playbackState.subtitlesEnabled) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(14.dp)
+                                                .height(2.dp)
+                                                .background(accentBrush(accent, accentEnd))
+                                        )
+                                    }
                                 }
                             }
-                        }
-
-                        KuroIconButton(onClick = onEnterPip, size = 36.dp) {
-                            Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = "PiP", tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-
-                        KuroIconButton(onClick = { onSetLocked(true); showUnlockPill = true }, size = 36.dp) {
-                            Icon(Icons.Rounded.LockOpen, contentDescription = "Lock", tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-
-                        KuroIconButton(onClick = { sheetPage = PlayerSheetPage.MENU }, size = 36.dp) {
-                            Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(21.dp))
+                            KuroIconButton(onClick = onEnterPip, size = 34.dp) {
+                                Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = "PiP", tint = Color.White, modifier = Modifier.size(19.dp))
+                            }
+                            KuroIconButton(onClick = { onSetLocked(true); showUnlockPill = true }, size = 34.dp) {
+                                Icon(Icons.Rounded.LockOpen, contentDescription = "Lock", tint = Color.White, modifier = Modifier.size(19.dp))
+                            }
+                            KuroIconButton(onClick = { sheetPage = PlayerSheetPage.MENU }, size = 34.dp) {
+                                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
 
-                    // Center transport cluster — clean, high-contrast, unmistakable
+                    // Center frosted glass transport cluster
                     Row(
                         modifier = Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 26.dp else 26.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 22.dp else 24.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         KuroIconButton(
                             onClick = onPrevious,
                             size = 44.dp,
-                            modifier = Modifier.background(Color(0x55000000), CircleShape)
+                            modifier = Modifier.kuroFrostedOverlay(CircleShape, Color(0x66121216), rimTopAlpha = 0.25f)
                         ) {
-                            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(26.dp))
+                            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(25.dp))
                         }
 
                         if (isFullscreen) {
                             KuroIconButton(
                                 onClick = { triggerDoubleTapSeek(isRight = false) },
                                 size = 44.dp,
-                                modifier = Modifier.background(Color(0x55000000), CircleShape)
+                                modifier = Modifier.kuroFrostedOverlay(CircleShape, Color(0x66121216), rimTopAlpha = 0.25f)
                             ) {
-                                Icon(Icons.Rounded.Replay10, contentDescription = "Rewind 10s", tint = Color.White, modifier = Modifier.size(25.dp))
+                                Icon(Icons.Rounded.Replay10, contentDescription = "Rewind 10s", tint = Color.White, modifier = Modifier.size(24.dp))
                             }
                         }
 
                         KuroIconButton(
                             onClick = onTogglePlay,
-                            size = if (isFullscreen) 68.dp else 60.dp,
-                            modifier = Modifier
-                                .background(Color(0x99000000), CircleShape)
-                                .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                            size = if (isFullscreen) 68.dp else 62.dp,
+                            modifier = Modifier.kuroFrostedOverlay(CircleShape, Color(0x90121218), rimTopAlpha = 0.42f, rimWidth = 1.dp)
                         ) {
                             if (!playbackState.isBuffering) {
                                 KuroMorphIcon(
@@ -689,29 +654,29 @@ fun WatchPlayerScreen(
                             KuroIconButton(
                                 onClick = { triggerDoubleTapSeek(isRight = true) },
                                 size = 44.dp,
-                                modifier = Modifier.background(Color(0x55000000), CircleShape)
+                                modifier = Modifier.kuroFrostedOverlay(CircleShape, Color(0x66121216), rimTopAlpha = 0.25f)
                             ) {
-                                Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10s", tint = Color.White, modifier = Modifier.size(25.dp))
+                                Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10s", tint = Color.White, modifier = Modifier.size(24.dp))
                             }
                         }
 
                         KuroIconButton(
                             onClick = onNext,
                             size = 44.dp,
-                            modifier = Modifier.background(Color(0x55000000), CircleShape)
+                            modifier = Modifier.kuroFrostedOverlay(CircleShape, Color(0x66121216), rimTopAlpha = 0.25f)
                         ) {
-                            Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(26.dp))
+                            Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(25.dp))
                         }
                     }
 
-                    // Bottom metadata, seekbar & modern fullscreen action pills
+                    // Bottom bar: timestamp, seekbar, fullscreen glassy action pills
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter)
                             .padding(
                                 start = 14.dp,
-                                end = 10.dp,
+                                end = 12.dp,
                                 bottom = if (isFullscreen) 12.dp else 14.dp
                             )
                     ) {
@@ -729,10 +694,9 @@ fun WatchPlayerScreen(
                             Row(
                                 modifier = Modifier
                                     .kuroPressScale(0.95f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0x55000000))
+                                    .kuroFrostedOverlay(RoundedCornerShape(10.dp), Color(0x6B121216), rimTopAlpha = 0.22f)
                                     .clickable { showRemaining = !showRemaining }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(timeDisplay, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -750,17 +714,12 @@ fun WatchPlayerScreen(
                                 Box(
                                     modifier = Modifier
                                         .kuroPressScale(0.92f)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(accentBrush(accent, accentEnd))
                                         .clickable { sheetPage = PlayerSheetPage.SPEED }
-                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
-                                    Text(
-                                        text = FormatUtils.formatSpeed(playbackState.playbackSpeed),
-                                        color = Color.White,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Text(FormatUtils.formatSpeed(playbackState.playbackSpeed), color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -793,7 +752,6 @@ fun WatchPlayerScreen(
                                 },
                                 onSeekTo = onSeekTo
                             )
-                            // Modern YouTube 2025/2026 Fullscreen Quick Action Pills
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.padding(top = 6.dp)
@@ -839,7 +797,7 @@ fun WatchPlayerScreen(
                 }
             }
 
-            // Flush edge-to-edge seekbar in Portrait mode (signature YouTube seam!)
+            // Flush edge-to-edge seekbar in Portrait mode
             if (!isFullscreen && !isLocked && playbackState.errorMessage == null) {
                 YouTubeSeekbar(
                     positionMs = playbackState.positionMs,
@@ -867,195 +825,211 @@ fun WatchPlayerScreen(
     }
 
     if (isFullscreen || isInPip) {
-        playerViewport(Modifier.fillMaxSize())
-    } else {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationY = animatedDragY
-                    val s = 1f - (dragProgress * 0.08f)
+                    translationY = if (isFullscreen) animDragY * 0.45f else 0f
+                    val s = if (isFullscreen) 1f - (collapseFraction * 0.08f) else 1f
                     scaleX = s
                     scaleY = s
-                    alpha = 1f - (dragProgress * 0.25f)
                 }
-                .clip(RoundedCornerShape(topStart = cornerDp, topEnd = cornerDp))
-                .background(KuroColors.Black)
-                .statusBarsPadding()
         ) {
-            playerViewport(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-            )
-
-            LazyColumn(
+            playerViewport(Modifier.fillMaxSize())
+        }
+    } else {
+        // Portrait Watch Mode: live YouTube Premium drag-to-minimize revealing Home feed beneath!
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = (1f - collapseFraction * 0.85f).coerceIn(0f, 1f)))
+        ) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = animDragY
+                        val s = 1f - (collapseFraction * 0.14f)
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .clip(RoundedCornerShape(topStart = sheetCornerDp, topEnd = sheetCornerDp))
                     .background(KuroColors.Black)
+                    .statusBarsPadding()
             ) {
-                item(key = "watch_header") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { titleExpanded = !titleExpanded }
-                            .padding(horizontal = 14.dp, vertical = 14.dp)
-                    ) {
-                        Text(
-                            text = video.title,
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            lineHeight = 23.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = if (titleExpanded) 8 else 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        val infoLine = buildString {
-                            append(video.folderName)
-                            FormatUtils.formatResolutionBadge(
-                                maxOf(video.width, playbackState.techStats.width),
-                                maxOf(video.height, playbackState.techStats.height)
-                            )?.let { append(" • $it") }
-                            if (video.sizeBytes > 0L) append(" • ${FormatUtils.formatFileSize(video.sizeBytes)}")
-                            append(" • ${FormatUtils.formatContainer(video.mimeType, video.displayName)}")
-                        }
-                        Text(text = infoLine, color = KuroColors.TextSecondary, fontSize = 12.5.sp)
-                    }
-                }
+                // Uses native original video aspect ratio!
+                playerViewport(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(smoothAspectRatio)
+                )
 
-                // Modern YouTube horizontal action pills bar with animated active state + press spring
-                item(key = "watch_actions") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item {
-                            ActionPill(
-                                icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                label = stringResource(if (isFavorite) R.string.action_favorited else R.string.action_favorite),
-                                highlighted = isFavorite
-                            ) { onToggleFavorite(video.id) }
-                        }
-                        item {
-                            ActionPill(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.save)) {
-                                onOpenPlaylistPicker(video)
-                            }
-                        }
-                        item {
-                            ActionPill(
-                                icon = Icons.Rounded.Speed,
-                                label = FormatUtils.formatSpeed(playbackState.playbackSpeed),
-                                highlighted = playbackState.playbackSpeed != 1.0f
-                            ) { sheetPage = PlayerSheetPage.SPEED }
-                        }
-                        item {
-                            ActionPill(
-                                icon = if (playbackState.subtitlesEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
-                                label = stringResource(R.string.action_subtitle),
-                                highlighted = playbackState.subtitlesEnabled
-                            ) { sheetPage = PlayerSheetPage.SUBTITLES }
-                        }
-                        item {
-                            ActionPill(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.action_pip)) {
-                                onEnterPip()
-                            }
-                        }
-                        item {
-                            ActionPill(Icons.Rounded.Headphones, stringResource(R.string.action_background)) {
-                                onMinimize()
-                            }
-                        }
-                        item {
-                            ActionPill(
-                                icon = if (repeatMode == RepeatModeOption.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                label = repeatLabel(repeatMode),
-                                highlighted = repeatMode != RepeatModeOption.OFF
-                            ) { onCycleRepeat() }
-                        }
-                        item {
-                            ActionPill(
-                                icon = Icons.Rounded.BookmarkAdd,
-                                label = stringResource(R.string.action_bookmark),
-                                highlighted = videoBookmarks.isNotEmpty()
-                            ) { sheetPage = PlayerSheetPage.BOOKMARKS }
-                        }
-                        item {
-                            ActionPill(Icons.Rounded.Info, stringResource(R.string.info)) {
-                                showInfoDialog = true
-                            }
-                        }
-                        item {
-                            ActionPill(Icons.Rounded.Share, stringResource(R.string.share)) {
-                                onShare(video)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    HorizontalDivider(color = KuroColors.Divider)
-                }
-
-                if (videoBookmarks.isNotEmpty()) {
-                    item(key = "bookmarks_strip") {
-                        Column(modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .graphicsLayer { alpha = (1f - collapseFraction * 1.45f).coerceIn(0f, 1f) }
+                        .background(KuroColors.Black)
+                ) {
+                    item(key = "watch_header") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { titleExpanded = !titleExpanded }
+                                .padding(horizontal = 14.dp, vertical = 14.dp)
+                        ) {
                             Text(
-                                text = stringResource(R.string.bookmarks_title),
+                                text = video.title,
                                 color = Color.White,
-                                fontSize = 14.sp,
+                                fontSize = 18.sp,
+                                lineHeight = 23.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                                maxLines = if (titleExpanded) 8 else 2,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(videoBookmarks.sortedBy { it.positionMs }, key = { it.id }) { bm ->
-                                    Row(
-                                        modifier = Modifier
-                                            .kuroPressScale(0.93f)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(KuroColors.SurfaceElevated)
-                                            .border(0.8.dp, KuroColors.Hairline, RoundedCornerShape(10.dp))
-                                            .clickable { onSeekTo(bm.positionMs) }
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(FormatUtils.formatDuration(bm.positionMs), color = accentEnd, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                        if (bm.note.isNotBlank()) {
-                                            Text(bm.note, color = Color.White, fontSize = 12.sp, maxLines = 1)
+                            Spacer(Modifier.height(6.dp))
+                            val realW = maxOf(playbackState.videoWidth, video.width)
+                            val realH = maxOf(playbackState.videoHeight, video.height)
+                            val infoLine = buildString {
+                                append(video.folderName)
+                                if (realW > 0 && realH > 0) append(" • ${realW}×${realH}")
+                                if (video.sizeBytes > 0L) append(" • ${FormatUtils.formatFileSize(video.sizeBytes)}")
+                                append(" • ${FormatUtils.formatContainer(video.mimeType, video.displayName)}")
+                            }
+                            Text(text = infoLine, color = KuroColors.TextSecondary, fontSize = 12.5.sp)
+                        }
+                    }
+
+                    // Glassy YouTube Action Pills Bar
+                    item(key = "watch_actions") {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item {
+                                ActionPill(
+                                    icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    label = stringResource(if (isFavorite) R.string.action_favorited else R.string.action_favorite),
+                                    highlighted = isFavorite
+                                ) { onToggleFavorite(video.id) }
+                            }
+                            item {
+                                ActionPill(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.save)) {
+                                    onOpenPlaylistPicker(video)
+                                }
+                            }
+                            item {
+                                ActionPill(
+                                    icon = Icons.Rounded.Speed,
+                                    label = FormatUtils.formatSpeed(playbackState.playbackSpeed),
+                                    highlighted = playbackState.playbackSpeed != 1.0f
+                                ) { sheetPage = PlayerSheetPage.SPEED }
+                            }
+                            item {
+                                ActionPill(
+                                    icon = if (playbackState.subtitlesEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
+                                    label = stringResource(R.string.action_subtitle),
+                                    highlighted = playbackState.subtitlesEnabled
+                                ) { sheetPage = PlayerSheetPage.SUBTITLES }
+                            }
+                            item {
+                                ActionPill(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.action_pip)) {
+                                    onEnterPip()
+                                }
+                            }
+                            item {
+                                ActionPill(Icons.Rounded.Headphones, stringResource(R.string.action_background)) {
+                                    onMinimize()
+                                }
+                            }
+                            item {
+                                ActionPill(
+                                    icon = if (repeatMode == RepeatModeOption.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                    label = repeatLabel(repeatMode),
+                                    highlighted = repeatMode != RepeatModeOption.OFF
+                                ) { onCycleRepeat() }
+                            }
+                            item {
+                                ActionPill(
+                                    icon = Icons.Rounded.BookmarkAdd,
+                                    label = stringResource(R.string.action_bookmark),
+                                    highlighted = videoBookmarks.isNotEmpty()
+                                ) { sheetPage = PlayerSheetPage.BOOKMARKS }
+                            }
+                            item {
+                                ActionPill(Icons.Rounded.Info, stringResource(R.string.info)) {
+                                    showInfoDialog = true
+                                }
+                            }
+                            item {
+                                ActionPill(Icons.Rounded.Share, stringResource(R.string.share)) {
+                                    onShare(video)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = KuroColors.Divider)
+                    }
+
+                    if (videoBookmarks.isNotEmpty()) {
+                        item(key = "bookmarks_strip") {
+                            Column(modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.bookmarks_title),
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                                )
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(videoBookmarks.sortedBy { it.positionMs }, key = { it.id }) { bm ->
+                                        Row(
+                                            modifier = Modifier
+                                                .kuroPressScale(0.93f)
+                                                .kuroFrostedOverlay(RoundedCornerShape(12.dp), Color(0xCC141418), rimTopAlpha = 0.22f)
+                                                .clickable { onSeekTo(bm.positionMs) }
+                                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(FormatUtils.formatDuration(bm.positionMs), color = accentEnd, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            if (bm.note.isNotBlank()) {
+                                                Text(bm.note, color = Color.White, fontSize = 12.sp, maxLines = 1)
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                item(key = "up_next_label") {
-                    Text(
-                        text = stringResource(R.string.up_next),
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-                    )
-                }
+                    item(key = "up_next_label") {
+                        Text(
+                            text = stringResource(R.string.up_next),
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                        )
+                    }
 
-                items(queue, key = { it.id }) { item ->
-                    CompactVideoRow(
-                        video = item,
-                        progressFraction = LibraryFilterEngine.progressFraction(item, library),
-                        isFavorite = item.id in library.favoriteIds,
-                        showResolutionBadge = settings.showResolutionBadge,
-                        isActive = item.id == video.id,
-                        onClick = { onPlayQueueVideo(item) },
-                        onMoreClick = { onQueueVideoMore(item) }
-                    )
-                }
+                    items(queue, key = { it.id }) { item ->
+                        CompactVideoRow(
+                            video = item,
+                            progressFraction = LibraryFilterEngine.progressFraction(item, library),
+                            isFavorite = item.id in library.favoriteIds,
+                            showResolutionBadge = settings.showResolutionBadge,
+                            isActive = item.id == video.id,
+                            onClick = { onPlayQueueVideo(item) },
+                            onMoreClick = { onQueueVideoMore(item) }
+                        )
+                    }
 
-                item { Spacer(Modifier.height(32.dp)) }
+                    item { Spacer(Modifier.height(34.dp)) }
+                }
             }
         }
     }
@@ -1102,23 +1076,21 @@ private fun FullscreenPill(
     onClick: () -> Unit
 ) {
     val accent = LocalKuroAccent.current
-    val bg by animateColorAsState(
-        targetValue = if (active) accent.copy(alpha = 0.28f) else Color(0x40FFFFFF),
+    val fillColor by animateColorAsState(
+        targetValue = if (active) accent.copy(alpha = 0.34f) else Color(0x6E141418),
         animationSpec = tween(150),
         label = "fsPillBg"
     )
     Row(
         modifier = Modifier
             .kuroPressScale(0.92f)
-            .clip(RoundedCornerShape(20.dp))
-            .background(bg)
-            .border(0.8.dp, if (active) accent.copy(alpha = 0.65f) else Color(0x28FFFFFF), RoundedCornerShape(20.dp))
+            .kuroFrostedOverlay(RoundedCornerShape(20.dp), fillColor = fillColor, rimTopAlpha = if (active) 0.45f else 0.28f)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        KuroMorphIcon(icon, null, if (active) Color.White else Color.White, size = 16.dp)
+        KuroMorphIcon(icon, null, Color.White, size = 16.dp)
         Text(label, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -1131,8 +1103,8 @@ private fun ActionPill(
     onClick: () -> Unit
 ) {
     val accent = LocalKuroAccent.current
-    val bg by animateColorAsState(
-        targetValue = if (highlighted) accent.copy(alpha = 0.22f) else KuroColors.SurfaceChip,
+    val fill by animateColorAsState(
+        targetValue = if (highlighted) accent.copy(alpha = 0.22f) else Color(0xCC18181C),
         animationSpec = tween(160),
         label = "actPillBg"
     )
@@ -1144,13 +1116,7 @@ private fun ActionPill(
     Row(
         modifier = Modifier
             .kuroPressScale(0.92f)
-            .clip(RoundedCornerShape(20.dp))
-            .background(bg)
-            .border(
-                width = 0.8.dp,
-                color = if (highlighted) accent.copy(alpha = 0.6f) else KuroColors.Hairline,
-                shape = RoundedCornerShape(20.dp)
-            )
+            .kuroFrostedOverlay(RoundedCornerShape(20.dp), fillColor = fill, rimTopAlpha = if (highlighted) 0.45f else 0.22f)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

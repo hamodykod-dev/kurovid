@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,10 +51,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kurovid.player.R
-import com.kurovid.player.data.FormatUtils
+import com.kurovid.player.ui.components.kuroFrostedOverlay
 import com.kurovid.player.ui.theme.KuroColors
 import com.kurovid.player.ui.theme.LocalKuroAccent
-import com.kurovid.player.ui.theme.LocalKuroAccentEnd
 
 enum class SeekRippleSide { LEFT, RIGHT }
 
@@ -101,11 +99,11 @@ fun DoubleTapSeekOverlay(
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.44f)
+                    .fillMaxWidth(0.42f)
                     .fillMaxHeight()
                     .align(if (isForward) Alignment.CenterEnd else Alignment.CenterStart)
                     .clip(arcShape)
-                    .background(Color(0x47FFFFFF)),
+                    .background(Color(0x3DFFFFFF)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -131,89 +129,6 @@ fun DoubleTapSeekOverlay(
 }
 
 @Composable
-fun SpeedBoostPill(
-    visible: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val infinite = rememberInfiniteTransition(label = "boost")
-    val alpha by infinite.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(360), RepeatMode.Reverse),
-        label = "boostAlpha"
-    )
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(110)) + scaleIn(initialScale = 0.88f),
-        exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.88f),
-        modifier = modifier
-    ) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xD9111111))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(22.dp))
-                .padding(horizontal = 15.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.player_speed_boost),
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Icon(
-                imageVector = Icons.Rounded.FastForward,
-                contentDescription = null,
-                tint = LocalKuroAccentEnd.current,
-                modifier = Modifier
-                    .size(18.dp)
-                    .alpha(alpha)
-            )
-        }
-    }
-}
-
-@Composable
-fun HorizontalScrubPill(
-    visible: Boolean,
-    targetMs: Long,
-    deltaMs: Long,
-    durationMs: Long,
-    modifier: Modifier = Modifier
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(80)) + scaleIn(initialScale = 0.92f),
-        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xE00C0C0C))
-                .border(0.8.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = FormatUtils.formatDelta(deltaMs),
-                color = LocalKuroAccentEnd.current,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "${FormatUtils.formatDuration(targetMs)} / ${FormatUtils.formatDuration(durationMs)}",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-    }
-}
-
-@Composable
 fun CenterStatusPill(
     visible: Boolean,
     text: String,
@@ -227,9 +142,11 @@ fun CenterStatusPill(
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xDC111111))
-                .border(0.8.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp))
+                .kuroFrostedOverlay(
+                    shape = RoundedCornerShape(22.dp),
+                    fillColor = Color(0xB8101014),
+                    rimTopAlpha = 0.32f
+                )
                 .padding(horizontal = 16.dp, vertical = 7.dp)
         ) {
             Text(
@@ -238,47 +155,6 @@ fun CenterStatusPill(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
-        }
-    }
-}
-
-@Composable
-fun ResumeNoticePill(
-    positionMs: Long?,
-    onStartOver: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    AnimatedVisibility(
-        visible = positionMs != null,
-        enter = fadeIn(tween(160)),
-        exit = fadeOut(tween(220)),
-        modifier = modifier
-    ) {
-        positionMs?.let { pos ->
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xE8161616))
-                    .border(0.8.dp, Color(0x33FFFFFF), RoundedCornerShape(22.dp))
-                    .clickable(onClick = onDismiss)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.resume_prompt, FormatUtils.formatDuration(pos)),
-                    color = Color.White,
-                    fontSize = 12.sp
-                )
-                Text(
-                    text = stringResource(R.string.start_over),
-                    color = LocalKuroAccentEnd.current,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onStartOver)
-                )
-            }
         }
     }
 }
@@ -297,9 +173,11 @@ fun LockedScreenPill(
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(26.dp))
-                .background(Color(0xD9111111))
-                .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(26.dp))
+                .kuroFrostedOverlay(
+                    shape = RoundedCornerShape(26.dp),
+                    fillColor = Color(0xBF101014),
+                    rimTopAlpha = 0.36f
+                )
                 .clickable(onClick = onUnlock)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -330,7 +208,10 @@ fun PlayerErrorOverlay(
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .kuroFrostedOverlay(RoundedCornerShape(20.dp), Color(0xC8121216))
+                .padding(horizontal = 24.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(

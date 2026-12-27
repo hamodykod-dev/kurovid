@@ -115,9 +115,6 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
     private val _mediaController = MutableStateFlow<MediaController?>(null)
     val mediaController: StateFlow<MediaController?> = _mediaController.asStateFlow()
 
-    private val _resumeNoticeMs = MutableStateFlow<Long?>(null)
-    val resumeNoticeMs: StateFlow<Long?> = _resumeNoticeMs.asStateFlow()
-
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
@@ -130,13 +127,11 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var progressJob: Job? = null
     private var sleepJob: Job? = null
-    private var resumeNoticeJob: Job? = null
     private var lastSavedAtMs = 0L
     private var lastWatchTickAtMs = 0L
     private var lastExternalSubSourceUri: Uri? = null
     private var lastExternalSubName: String? = null
     private var pendingPlayRequest: Triple<VideoItem, List<VideoItem>, Long?>? = null
-    private var savedSpeedBeforeBoost: Float? = null
 
     init {
         connectMediaController()
@@ -221,6 +216,18 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
             updateTrackInfo(c, tracks)
         }
 
+        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+            if (videoSize.width > 0 && videoSize.height > 0) {
+                _playbackState.update {
+                    it.copy(
+                        videoWidth = videoSize.width,
+                        videoHeight = videoSize.height,
+                        pixelAspectRatio = if (videoSize.pixelWidthHeightRatio > 0f) videoSize.pixelWidthHeightRatio else 1f
+                    )
+                }
+            }
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             _playbackState.update {
                 it.copy(
@@ -275,6 +282,7 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
         val dur = c.duration.takeIf { it != C.TIME_UNSET && it > 0L }
             ?: _currentVideo.value?.durationMs
             ?: 0L
+        val vs = c.videoSize
         _playbackState.update {
             it.copy(
                 videoId = _currentVideo.value?.id,
@@ -285,6 +293,9 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
                 bufferedPositionMs = c.bufferedPosition.coerceAtLeast(0L),
                 durationMs = dur,
                 playbackSpeed = c.playbackParameters.speed,
+                videoWidth = if (vs.width > 0) vs.width else it.videoWidth,
+                videoHeight = if (vs.height > 0) vs.height else it.videoHeight,
+                pixelAspectRatio = if (vs.pixelWidthHeightRatio > 0f) vs.pixelWidthHeightRatio else it.pixelAspectRatio,
                 errorMessage = if (c.playerError == null) null else it.errorMessage
             )
         }
@@ -430,12 +441,17 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun scanVideos(context: Context = app) {
+    fun scanVideos(context: Context = app, fromPullToRefresh: Boolean = false) {
         if (_isScanning.value) return
         viewModelScope.launch {
             _isScanning.value = true
+            val startedAt = System.currentTimeMillis()
             try {
                 _videos.value = MediaStoreScanner.scanDeviceVideos(context)
+                if (fromPullToRefresh) {
+                    val elapsed = System.currentTimeMillis() - startedAt
+                    if (elapsed < 560L) delay(560L - elapsed)
+                }
             } finally {
                 _isScanning.value = false
             }
@@ -500,7 +516,6 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         lastExternalSubSourceUri = null
         lastExternalSubName = null
-        savedSpeedBeforeBoost = null
         _currentVideo.value = video
         _queue.value = queueToUse
         _playerDisplayMode.value = PlayerDisplayMode.EXPANDED
@@ -511,7 +526,9 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
                 videoId = video.id,
                 isBuffering = true,
                 playbackSpeed = settings.value.defaultSpeed,
-                durationMs = video.durationMs
+                durationMs = video.durationMs,
+                videoWidth = video.width,
+                videoHeight = video.height
             )
         }
 
@@ -543,12 +560,6 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
 
         lastWatchTickAtMs = System.currentTimeMillis()
         lastSavedAtMs = System.currentTimeMillis()
-
-        if (savedPos > 3000L && startPositionOverrideMs == null) {
-            showResumeNotice(savedPos)
-        } else {
-            _resumeNoticeMs.value = null
-        }
 
         viewModelScope.launch {
             db.recordOpen(video)
@@ -584,19 +595,6 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         return builder.build()
-    }
-
-    private fun showResumeNotice(positionMs: Long) {
-        resumeNoticeJob?.cancel()
-        _resumeNoticeMs.value = positionMs
-        resumeNoticeJob = viewModelScope.launch {
-            delay(4500L)
-            _resumeNoticeMs.value = null
-        }
-    }
-
-    fun dismissResumeNotice() {
-        _resumeNoticeMs.value = null
     }
 
     fun openExternalUri(uri: Uri) {
@@ -756,23 +754,6 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
         val clamped = speed.coerceIn(0.25f, 3.0f)
         _mediaController.value?.setPlaybackSpeed(clamped)
         _playbackState.update { it.copy(playbackSpeed = clamped) }
-    }
-
-    fun startSpeedBoost2x() {
-        val c = _mediaController.value ?: return
-        if (savedSpeedBeforeBoost == null) {
-            savedSpeedBeforeBoost = c.playbackParameters.speed
-            c.setPlaybackSpeed(2.0f)
-            _playbackState.update { it.copy(playbackSpeed = 2.0f) }
-        }
-    }
-
-    fun stopSpeedBoost2x() {
-        val c = _mediaController.value ?: return
-        val restore = savedSpeedBeforeBoost ?: return
-        savedSpeedBeforeBoost = null
-        c.setPlaybackSpeed(restore)
-        _playbackState.update { it.copy(playbackSpeed = restore) }
     }
 
     fun setAspectMode(mode: AspectMode) {
@@ -1049,7 +1030,6 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         progressJob?.cancel()
         sleepJob?.cancel()
-        resumeNoticeJob?.cancel()
         saveCurrentPositionNow(force = true)
         framePreviewLoader.release()
         _mediaController.value?.removeListener(playerListener)

@@ -169,8 +169,6 @@ data class KuroSettings(
     val backgroundPlay: Boolean = true,
     val controlsTimeoutMs: Long = 3500L,
     val doubleTapSeekSec: Int = 10,
-    val horizontalSwipeSeek: Boolean = true,
-    val longPress2x: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val subtitleSizeSp: Float = 19f,
     val subtitleBgOpacity: Float = 0.65f,
