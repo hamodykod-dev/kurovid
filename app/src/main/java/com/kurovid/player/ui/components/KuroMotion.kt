@@ -151,7 +151,7 @@ fun KuroMorphIcon(
 }
 
 fun iconMorphSpec(): ContentTransform =
-    (fadeIn(tween(120, easing = FastOutSlowInEasing)) +
-        scaleIn(initialScale = 0.72f, animationSpec = tween(140, easing = FastOutSlowInEasing))) togetherWith
-        (fadeOut(tween(90)) +
-            scaleOut(targetScale = 0.72f, animationSpec = tween(90)))
+    (fadeIn(tween(80, easing = FastOutSlowInEasing)) +
+        scaleIn(initialScale = 0.76f, animationSpec = tween(100, easing = FastOutSlowInEasing))) togetherWith
+        (fadeOut(tween(60)) +
+            scaleOut(targetScale = 0.76f, animationSpec = tween(60)))

@@ -39,7 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Cinema-grade KUROVID cold-launch intro reveal (~1.05s total):
+ * Cinema-grade KUROVID cold-launch intro reveal (~0.72s total):
  * - Expanding ambient obsidian-crimson radial halo
  * - Frameless metallic K-play emblem springs in with elastic precision
  * - Liquid-chrome diagonal light shimmer sweeps across the emblem
@@ -63,36 +63,21 @@ fun KuroIntroOverlay(
     val exitScale = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
-        // Phase 1: Emblem pops in + ambient halo expands
-        launch {
-            logoAlpha.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
-        }
+        launch { logoAlpha.animateTo(1f, tween(190, easing = FastOutSlowInEasing)) }
         launch {
             logoScale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
+                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium)
             )
         }
-        launch {
-            haloScale.animateTo(1.25f, tween(680, easing = FastOutSlowInEasing))
-        }
-        // Phase 2: Liquid chrome shimmer sweep + wordmark slide up
-        delay(180L)
-        launch {
-            shimmer.animateTo(1.8f, tween(520, easing = FastOutSlowInEasing))
-        }
-        launch {
-            wordAlpha.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
-        }
-        launch {
-            wordOffsetY.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium))
-        }
-        // Phase 3: Crisp dissolve into live 2x2 video grid
-        delay(560L)
-        launch {
-            exitScale.animateTo(1.09f, tween(280, easing = FastOutSlowInEasing))
-        }
-        exitAlpha.animateTo(0f, tween(280, easing = FastOutSlowInEasing))
+        launch { haloScale.animateTo(1.22f, tween(450, easing = FastOutSlowInEasing)) }
+        delay(120L)
+        launch { shimmer.animateTo(1.8f, tween(380, easing = FastOutSlowInEasing)) }
+        launch { wordAlpha.animateTo(1f, tween(190, easing = FastOutSlowInEasing)) }
+        launch { wordOffsetY.animateTo(0f, spring(dampingRatio = 0.80f, stiffness = 620f)) }
+        delay(340L)
+        launch { exitScale.animateTo(1.06f, tween(180, easing = FastOutSlowInEasing)) }
+        exitAlpha.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
         onFinished()
     }
 

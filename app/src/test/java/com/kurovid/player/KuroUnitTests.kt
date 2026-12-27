@@ -7,6 +7,7 @@ import com.kurovid.player.data.HistoryEntry
 import com.kurovid.player.data.LibraryFilterEngine
 import com.kurovid.player.data.LibrarySnapshot
 import com.kurovid.player.data.SortField
+import com.kurovid.player.data.UpdateChecker
 import com.kurovid.player.data.VideoItem
 import com.kurovid.player.player.SubtitleHelper
 import kotlinx.serialization.json.Json
@@ -119,5 +120,15 @@ class KuroUnitTests {
         val encoded = json.encodeToString(LibrarySnapshot.serializer(), original)
         val decoded = json.decodeFromString(LibrarySnapshot.serializer(), encoded)
         assertEquals(original, decoded)
+    }
+
+    @Test
+    fun updateChecker_comparesSemanticVersions() {
+        assertTrue(UpdateChecker.isNewerVersion("3.2.0", "3.1.0"))
+        assertTrue(UpdateChecker.isNewerVersion("v3.10.0", "3.2.0"))
+        assertTrue(UpdateChecker.isNewerVersion("4.0.0", "3.9.9"))
+        assertFalse(UpdateChecker.isNewerVersion("3.2.0", "3.2.0"))
+        assertFalse(UpdateChecker.isNewerVersion("3.1.9", "3.2.0"))
+        assertFalse(UpdateChecker.isNewerVersion("3.2.0-debug", "3.2.0"))
     }
 }

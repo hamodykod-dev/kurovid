@@ -56,12 +56,14 @@ import com.kurovid.player.ui.theme.LocalKuroAccent
 @Composable
 fun SettingsScreen(
     settings: KuroSettings,
+    availableUpdateVersion: String? = null,
     onUpdateSettings: ((KuroSettings) -> KuroSettings) -> Unit,
     onApplyLanguage: (AppLanguage) -> Unit,
     onRescan: () -> Unit,
     onClearHistory: () -> Unit,
     onResetProgress: () -> Unit,
     onClearCache: () -> Unit,
+    onCheckUpdates: () -> Unit,
     onBack: () -> Unit
 ) {
     val accent = LocalKuroAccent.current
@@ -338,6 +340,14 @@ fun SettingsScreen(
             // About
             item { SectionLabel(stringResource(R.string.settings_about)) }
             item {
+                val updateLabel = if (availableUpdateVersion != null) {
+                    "${stringResource(R.string.settings_check_updates)} • v$availableUpdateVersion"
+                } else {
+                    stringResource(R.string.settings_check_updates)
+                }
+                ActionRow(updateLabel, onCheckUpdates)
+            }
+            item {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text("KUROVID v${BuildConfig.VERSION_NAME}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(3.dp))
@@ -400,12 +410,12 @@ private fun ChoiceChip(
 ) {
     val bg by androidx.compose.animation.animateColorAsState(
         targetValue = if (selected) Color.White else KuroColors.SurfaceChip,
-        animationSpec = androidx.compose.animation.core.tween(150),
+        animationSpec = androidx.compose.animation.core.tween(100),
         label = "choiceBg"
     )
     val fg by androidx.compose.animation.animateColorAsState(
         targetValue = if (selected) Color.Black else Color.White,
-        animationSpec = androidx.compose.animation.core.tween(150),
+        animationSpec = androidx.compose.animation.core.tween(100),
         label = "choiceFg"
     )
     Box(

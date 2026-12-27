@@ -113,6 +113,24 @@
     <string name="no_history">الفيديوهات التي تشاهدها ستظهر هنا.</string>
     <string name="no_favorites">اضغط على أيقونة القلب لحفظ الفيديو هنا.</string>
     <string name="no_bookmarks">احفظ لحظات مفضلة داخل المشغل للعودة إليها فوراً.</string>
+    <string name="you_open_file">فتح ملف</string>
+    <string name="you_handle">@محلي</string>
+    <string name="you_library_section">المكتبة</string>
+    <string name="you_recents">الأحدث</string>
+    <string name="you_watch_later">المشاهدة لاحقاً</string>
+    <string name="you_private">خاص</string>
+    <string name="you_playlist_label">قائمة تشغيل</string>
+    <string name="you_recap_title">ملخص مشاهدتك</string>
+    <string name="you_recap_body">%1$s مشاهدة • %2$d فيديو • %3$s</string>
+    <string name="you_no_watch_later">الفيديوهات التي بدأت مشاهدتها ستظهر هنا.</string>
+    <string name="update_available_title">تحديث جديد متوفر: v%1$s</string>
+    <string name="update_available_body">يتوفر إصدار أحدث من KUROVID على GitHub.</string>
+    <string name="update_download">تحميل</string>
+    <string name="update_later">لاحقاً</string>
+    <string name="update_view_release">صفحة الإصدار</string>
+    <string name="settings_check_updates">التحقق من التحديثات</string>
+    <string name="update_checking">جاري التحقق من التحديثات…</string>
+    <string name="update_up_to_date">لديك أحدث إصدار (v%1$s)</string>
 
     <!-- Video Actions -->
     <string name="action_favorite">مفضلة</string>

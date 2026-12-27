@@ -127,12 +127,12 @@ fun KuroFilterChipRow(
             val isSelected = chip == selected
             val bgColor by animateColorAsState(
                 targetValue = if (isSelected) Color.White else KuroColors.SurfaceChip,
-                animationSpec = tween(160),
+                animationSpec = tween(100),
                 label = "chipBg"
             )
             val txtColor by animateColorAsState(
                 targetValue = if (isSelected) Color.Black else Color(0xFFF1F1F1),
-                animationSpec = tween(160),
+                animationSpec = tween(100),
                 label = "chipTxt"
             )
             val labelRes = when (chip) {

@@ -63,36 +63,48 @@ fun DoubleTapSeekOverlay(
     accumulatedSeconds: Int,
     modifier: Modifier = Modifier
 ) {
+    // Remember last active side & count so fade-out NEVER flips Right (+10s) to Left (-10s)!
+    val lastSide = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(SeekRippleSide.RIGHT) }
+    val lastSec = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(10) }
+    if (side != null && accumulatedSeconds > 0) {
+        lastSide.value = side
+        lastSec.intValue = accumulatedSeconds
+    }
+
     val visible = side != null && accumulatedSeconds > 0
-    val isForward = side == SeekRippleSide.RIGHT
+    val renderSide = side ?: lastSide.value
+    val renderSeconds = if (accumulatedSeconds > 0) accumulatedSeconds else lastSec.intValue
+    val isForward = renderSide == SeekRippleSide.RIGHT
 
     val infinite = rememberInfiniteTransition(label = "chev")
     val pulse by infinite.animateFloat(
-        initialValue = 0.45f,
+        initialValue = 0.50f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(340, easing = LinearEasing), RepeatMode.Reverse),
         label = "pulse"
     )
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(110)),
-        exit = fadeOut(tween(240)),
+        enter = fadeIn(tween(75)),
+        exit = fadeOut(tween(150)),
         modifier = modifier.fillMaxSize()
     ) {
-        val arcShape = GenericShape { size, _ ->
-            if (isForward) {
-                moveTo(size.width * 0.22f, 0f)
-                quadraticTo(-size.width * 0.08f, size.height * 0.5f, size.width * 0.22f, size.height)
-                lineTo(size.width, size.height)
-                lineTo(size.width, 0f)
-                close()
-            } else {
-                moveTo(0f, 0f)
-                lineTo(size.width * 0.78f, 0f)
-                quadraticTo(size.width * 1.08f, size.height * 0.5f, size.width * 0.78f, size.height)
-                lineTo(0f, size.height)
-                close()
+        val arcShape = androidx.compose.runtime.remember(isForward) {
+            GenericShape { size, _ ->
+                if (isForward) {
+                    moveTo(size.width * 0.22f, 0f)
+                    quadraticTo(-size.width * 0.08f, size.height * 0.5f, size.width * 0.22f, size.height)
+                    lineTo(size.width, size.height)
+                    lineTo(size.width, 0f)
+                    close()
+                } else {
+                    moveTo(0f, 0f)
+                    lineTo(size.width * 0.78f, 0f)
+                    quadraticTo(size.width * 1.08f, size.height * 0.5f, size.width * 0.78f, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
             }
         }
 
@@ -103,7 +115,7 @@ fun DoubleTapSeekOverlay(
                     .fillMaxHeight()
                     .align(if (isForward) Alignment.CenterEnd else Alignment.CenterStart)
                     .clip(arcShape)
-                    .background(Color(0x3DFFFFFF)),
+                    .background(Color(0x36FFFFFF)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -117,7 +129,7 @@ fun DoubleTapSeekOverlay(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "$accumulatedSeconds s",
+                        text = if (isForward) "+${renderSeconds}s" else "-${renderSeconds}s",
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold

@@ -17,7 +17,10 @@ import androidx.media3.common.Tracks
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.kurovid.player.BuildConfig
 import com.kurovid.player.KuroVidApp
+import com.kurovid.player.R
+import com.kurovid.player.data.AppUpdateInfo
 import com.kurovid.player.data.AspectMode
 import com.kurovid.player.data.FilterChip
 import com.kurovid.player.data.FormatUtils
@@ -28,6 +31,7 @@ import com.kurovid.player.data.MediaStoreScanner
 import com.kurovid.player.data.RepeatModeOption
 import com.kurovid.player.data.SortField
 import com.kurovid.player.data.StreamEntry
+import com.kurovid.player.data.UpdateChecker
 import com.kurovid.player.data.VideoItem
 import com.kurovid.player.player.ActivePlaybackState
 import com.kurovid.player.player.AudioBoostController
@@ -123,6 +127,15 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _sleepRemainingSec = MutableStateFlow(0L)
     val sleepRemainingSec: StateFlow<Long> = _sleepRemainingSec.asStateFlow()
+
+    private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
+    val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
+
+    private val _updateDialogVisible = MutableStateFlow(false)
+    val updateDialogVisible: StateFlow<Boolean> = _updateDialogVisible.asStateFlow()
+
+    private val _isCheckingUpdates = MutableStateFlow(false)
+    val isCheckingUpdates: StateFlow<Boolean> = _isCheckingUpdates.asStateFlow()
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var progressJob: Job? = null
@@ -450,7 +463,7 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
                 _videos.value = MediaStoreScanner.scanDeviceVideos(context)
                 if (fromPullToRefresh) {
                     val elapsed = System.currentTimeMillis() - startedAt
-                    if (elapsed < 560L) delay(560L - elapsed)
+                    if (elapsed < 300L) delay(300L - elapsed)
                 }
             } finally {
                 _isScanning.value = false
@@ -1017,6 +1030,35 @@ class KuroViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             prefsStore.update(transform)
         }
+    }
+
+    fun checkForUpdates(manual: Boolean = false) {
+        if (_isCheckingUpdates.value) return
+        viewModelScope.launch {
+            _isCheckingUpdates.value = true
+            try {
+                if (manual) showToast(app.getString(R.string.update_checking))
+                val info = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+                if (info != null) {
+                    _availableUpdate.value = info
+                    _updateDialogVisible.value = true
+                } else if (manual) {
+                    showToast(app.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME))
+                }
+            } finally {
+                _isCheckingUpdates.value = false
+            }
+        }
+    }
+
+    fun openUpdateDialog() {
+        if (_availableUpdate.value != null) {
+            _updateDialogVisible.value = true
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _updateDialogVisible.value = false
     }
 
     fun showToast(msg: String) {

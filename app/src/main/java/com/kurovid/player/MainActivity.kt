@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -124,6 +125,7 @@ import com.kurovid.player.viewmodel.KuroViewModel
 import com.kurovid.player.viewmodel.PlayerDisplayMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -163,6 +165,8 @@ class MainActivity : AppCompatActivity() {
             val toastMsg by viewModel.toastMessage.collectAsState()
             val sleepMode by viewModel.sleepTimerMode.collectAsState()
             val sleepRemaining by viewModel.sleepRemainingSec.collectAsState()
+            val availableUpdate by viewModel.availableUpdate.collectAsState()
+            val updateDialogVisible by viewModel.updateDialogVisible.collectAsState()
 
             val scope = rememberCoroutineScope()
             val hazeState = remember { HazeState() }
@@ -220,6 +224,20 @@ class MainActivity : AppCompatActivity() {
                 if (hasFullPerm || hasPartialPerm) {
                     viewModel.scanVideos(this@MainActivity)
                 }
+                delay(900L)
+                viewModel.checkForUpdates(manual = false)
+            }
+
+            // Hold FLAG_KEEP_SCREEN_ON directly on the Activity window so HyperOS/OEM skins never dim or stop playback
+            LaunchedEffect(currentVideo?.id, playerMode, playbackState.isPlaying, playbackState.isBuffering) {
+                val keepAwake = currentVideo != null &&
+                    playerMode == PlayerDisplayMode.EXPANDED &&
+                    (playbackState.isPlaying || playbackState.isBuffering)
+                if (keepAwake) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
             }
 
             LaunchedEffect(isFullscreen, playerMode, currentVideo?.id, settings.autoRotateToVideo) {
@@ -263,10 +281,10 @@ class MainActivity : AppCompatActivity() {
                             targetState = activeTab,
                             transitionSpec = {
                                 val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                                (fadeIn(tween(170, easing = FastOutSlowInEasing)) +
-                                    slideInHorizontally(tween(190, easing = FastOutSlowInEasing)) { w -> dir * (w / 18) }) togetherWith
-                                    (fadeOut(tween(110)) +
-                                        slideOutHorizontally(tween(140)) { w -> -dir * (w / 24) })
+                                (fadeIn(tween(105, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(125, easing = FastOutSlowInEasing)) { w -> dir * (w / 22) }) togetherWith
+                                    (fadeOut(tween(75)) +
+                                        slideOutHorizontally(tween(90)) { w -> -dir * (w / 28) })
                             },
                             label = "tabTransition",
                             modifier = Modifier.fillMaxSize()
@@ -325,13 +343,18 @@ class MainActivity : AppCompatActivity() {
                                     library = library,
                                     settings = settings,
                                     bottomPaddingDp = bottomPaddingDp,
+                                    availableUpdate = availableUpdate,
                                     onPlayVideo = { v, q, startMs -> viewModel.playVideo(v, q, startMs) },
                                     onVideoMore = { optionsVideo = it },
                                     onCreatePlaylist = viewModel::createPlaylist,
                                     onDeletePlaylist = viewModel::deletePlaylist,
                                     onRemoveBookmark = viewModel::removeBookmark,
                                     onClearHistory = viewModel::clearHistory,
-                                    onOpenSettings = { showSettings = true }
+                                    onPickFile = { videoPickerLauncher.launch(arrayOf("video/*")) },
+                                    onOpenSearch = { showSearch = true },
+                                    onOpenSettings = { showSettings = true },
+                                    onOpenUpdate = viewModel::openUpdateDialog,
+                                    onCheckUpdates = { viewModel.checkForUpdates(manual = true) }
                                 )
                             }
                         }
@@ -340,8 +363,8 @@ class MainActivity : AppCompatActivity() {
                     // Floating Glassmorphism Top App Bar (NO Refresh button — pull down instead!)
                     AnimatedVisibility(
                         visible = hasGlassTopBar,
-                        enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { -it / 2 },
-                        exit = fadeOut(tween(110)) + slideOutVertically(tween(130)) { -it / 2 },
+                        enter = fadeIn(tween(105)) + slideInVertically(tween(125)) { -it / 2 },
+                        exit = fadeOut(tween(80)) + slideOutVertically(tween(95)) { -it / 2 },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .statusBarsPadding()
@@ -380,8 +403,8 @@ class MainActivity : AppCompatActivity() {
                     // Exact modern YouTube live floating corner Mini-Player (snaps left/right above bottom nav)
                     AnimatedVisibility(
                         visible = miniPlayerVisible && !isInPipMode,
-                        enter = fadeIn(tween(140)),
-                        exit = fadeOut(tween(120)),
+                        enter = fadeIn(tween(95)),
+                        exit = fadeOut(tween(85)),
                         modifier = Modifier
                             .fillMaxSize()
                             .navigationBarsPadding()
@@ -420,8 +443,8 @@ class MainActivity : AppCompatActivity() {
                     // Search full-screen overlay
                     AnimatedVisibility(
                         visible = showSearch,
-                        enter = fadeIn(tween(140)) + slideInVertically(tween(180)) { -it / 20 },
-                        exit = fadeOut(tween(120))
+                        enter = fadeIn(tween(95)) + slideInVertically(tween(120)) { -it / 20 },
+                        exit = fadeOut(tween(80))
                     ) {
                         SearchScreen(
                             allVideos = videos,
@@ -441,11 +464,12 @@ class MainActivity : AppCompatActivity() {
                     // Settings full-screen overlay
                     AnimatedVisibility(
                         visible = showSettings,
-                        enter = fadeIn(tween(150)) + slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 8 },
-                        exit = fadeOut(tween(120)) + slideOutHorizontally(tween(160)) { it / 10 }
+                        enter = fadeIn(tween(100)) + slideInHorizontally(tween(130, easing = FastOutSlowInEasing)) { it / 10 },
+                        exit = fadeOut(tween(85)) + slideOutHorizontally(tween(100)) { it / 12 }
                     ) {
                         SettingsScreen(
                             settings = settings,
+                            availableUpdateVersion = availableUpdate?.latestVersion,
                             onUpdateSettings = viewModel::updateSettings,
                             onApplyLanguage = { lang -> applyLanguage(lang) },
                             onRescan = {
@@ -470,6 +494,7 @@ class MainActivity : AppCompatActivity() {
                                     viewModel.showToast(getString(R.string.cache_cleared))
                                 }
                             },
+                            onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
                             onBack = { showSettings = false }
                         )
                     }
@@ -478,9 +503,9 @@ class MainActivity : AppCompatActivity() {
                     AnimatedVisibility(
                         visible = currentVideo != null && (playerMode == PlayerDisplayMode.EXPANDED || isInPipMode),
                         enter = slideInVertically(
-                            spring(stiffness = 380f, dampingRatio = 0.88f)
-                        ) { it / 3 } + fadeIn(tween(160)),
-                        exit = slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(150))
+                            spring(stiffness = 560f, dampingRatio = 0.86f)
+                        ) { it / 4 } + fadeIn(tween(100)),
+                        exit = slideOutVertically(tween(140, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(100))
                     ) {
                         currentVideo?.let { active ->
                             WatchPlayerScreen(
@@ -614,6 +639,51 @@ class MainActivity : AppCompatActivity() {
                         }
                     )
                 }
+
+                if (updateDialogVisible) {
+                    availableUpdate?.let { info ->
+                        val accent = LocalKuroAccent.current
+                        AlertDialog(
+                            onDismissRequest = viewModel::dismissUpdateDialog,
+                            containerColor = Color(0xEC141418),
+                            title = {
+                                Text(
+                                    text = stringResource(R.string.update_available_title, info.latestVersion),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            text = {
+                                Text(
+                                    text = info.releaseNotes.ifBlank { stringResource(R.string.update_available_body) },
+                                    color = KuroColors.TextSecondary,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    viewModel.dismissUpdateDialog()
+                                    try {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)))
+                                    } catch (_: Exception) {
+                                        try {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.releasePageUrl)))
+                                        } catch (_: Exception) {
+                                        }
+                                    }
+                                }) {
+                                    Text(stringResource(R.string.update_download), color = accent, fontWeight = FontWeight.Bold)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = viewModel::dismissUpdateDialog) {
+                                    Text(stringResource(R.string.update_later), color = KuroColors.TextSecondary)
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -697,7 +767,8 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         viewModel.saveCurrentPositionNow(force = true)
-        val shouldKeepPlaying = isInPipMode || viewModel.settings.value.backgroundPlay
+        val inPipNow = isInPipMode || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode)
+        val shouldKeepPlaying = inPipNow || isChangingConfigurations || viewModel.settings.value.backgroundPlay
         if (!shouldKeepPlaying) {
             viewModel.mediaController.value?.pause()
         }
@@ -804,17 +875,17 @@ private fun GlassNavItem(
     val accent = LocalKuroAccent.current
     val capsuleBg by animateColorAsState(
         targetValue = if (selected) Color(0x30FFFFFF) else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = tween(110),
         label = "navCapBg"
     )
     val capsuleW by animateDpAsState(
         targetValue = if (selected) 56.dp else 36.dp,
-        animationSpec = spring(stiffness = 620f, dampingRatio = 0.76f),
+        animationSpec = spring(stiffness = 780f, dampingRatio = 0.78f),
         label = "navCapW"
     )
     val iconTint by animateColorAsState(
         targetValue = if (selected) Color.White else Color(0xFFC8C8CE),
-        animationSpec = tween(150),
+        animationSpec = tween(100),
         label = "navIconTint"
     )
     val interaction = remember { MutableInteractionSource() }

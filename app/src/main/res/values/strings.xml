@@ -113,6 +113,24 @@
     <string name="no_history">Videos you watch will appear here.</string>
     <string name="no_favorites">Tap the heart icon on any video to save it here.</string>
     <string name="no_bookmarks">Save timestamps inside the player to jump back quickly.</string>
+    <string name="you_open_file">Open file</string>
+    <string name="you_handle">@local</string>
+    <string name="you_library_section">Library</string>
+    <string name="you_recents">Recents</string>
+    <string name="you_watch_later">Watch later</string>
+    <string name="you_private">Private</string>
+    <string name="you_playlist_label">Playlist</string>
+    <string name="you_recap_title">Your watch recap</string>
+    <string name="you_recap_body">%1$s watched • %2$d videos • %3$s</string>
+    <string name="you_no_watch_later">Videos you start watching will appear here.</string>
+    <string name="update_available_title">Update available: v%1$s</string>
+    <string name="update_available_body">A newer version of KUROVID is ready on GitHub.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_view_release">Release page</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You\'re on the latest version (v%1$s)</string>
 
     <!-- Video Actions -->
     <string name="action_favorite">Favorite</string>

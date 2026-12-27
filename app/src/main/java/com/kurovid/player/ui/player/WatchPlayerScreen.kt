@@ -72,6 +72,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,10 +95,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -189,7 +191,6 @@ fun WatchPlayerScreen(
     onRetry: () -> Unit,
     onQueueVideoMore: (VideoItem) -> Unit
 ) {
-    val view = LocalView.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val accent = LocalKuroAccent.current
@@ -204,6 +205,7 @@ fun WatchPlayerScreen(
     var doubleTapSide by remember { mutableStateOf<SeekRippleSide?>(null) }
     var doubleTapTotalSec by remember { mutableIntStateOf(0) }
     var doubleTapJob by remember { mutableStateOf<Job?>(null) }
+    var pendingSingleTapJob by remember { mutableStateOf<Job?>(null) }
 
     // YouTube Premium live vertical swipe-down minimize state
     var dragY by remember { mutableFloatStateOf(0f) }
@@ -213,7 +215,7 @@ fun WatchPlayerScreen(
         animationSpec = if (isDraggingDown) {
             spring(stiffness = Spring.StiffnessHigh, dampingRatio = 1f)
         } else {
-            spring(stiffness = 380f, dampingRatio = 0.84f)
+            spring(stiffness = 480f, dampingRatio = 0.86f)
         },
         label = "ytDragY"
     )
@@ -223,11 +225,11 @@ fun WatchPlayerScreen(
         label = "ytCorner"
     )
 
-    // Native video aspect ratio (smoothly animated per video)
+    // Native video aspect ratio (snappily animated per video)
     val targetNativeRatio = playbackState.nativeAspectRatio.coerceIn(0.66f, 2.35f)
     val smoothAspectRatio by animateFloatAsState(
         targetValue = targetNativeRatio,
-        animationSpec = tween(220),
+        animationSpec = tween(140),
         label = "nativeRatio"
     )
 
@@ -242,9 +244,12 @@ fun WatchPlayerScreen(
         library.bookmarks.filter { it.videoId == video.id }
     }
 
-    DisposableEffect(playbackState.isPlaying) {
-        view.keepScreenOn = playbackState.isPlaying
-        onDispose { view.keepScreenOn = false }
+    DisposableEffect(Unit) {
+        onDispose {
+            pendingSingleTapJob?.cancel()
+            doubleTapJob?.cancel()
+            centerPillJob?.cancel()
+        }
     }
 
     LaunchedEffect(controlsVisible, playbackState.isPlaying, isScrubbingBar, isLocked, sheetPage) {
@@ -256,7 +261,7 @@ fun WatchPlayerScreen(
 
     LaunchedEffect(showUnlockPill) {
         if (showUnlockPill) {
-            delay(2400L)
+            delay(1800L)
             showUnlockPill = false
         }
     }
@@ -273,7 +278,7 @@ fun WatchPlayerScreen(
         centerPillJob?.cancel()
         centerPillText = label
         centerPillJob = scope.launch {
-            delay(950L)
+            delay(680L)
             centerPillText = null
         }
     }
@@ -287,7 +292,7 @@ fun WatchPlayerScreen(
         if (settings.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         onSeekBy(if (isRight) deltaSec * 1000L else -deltaSec * 1000L)
         doubleTapJob = scope.launch {
-            delay(720L)
+            delay(520L)
             doubleTapSide = null
             doubleTapTotalSec = 0
         }
@@ -296,6 +301,8 @@ fun WatchPlayerScreen(
     val isFavorite = video.id in library.favoriteIds
 
     val playerViewport: @Composable (Modifier) -> Unit = { vpModifier ->
+        // Keep physical Left/Right seek gestures, double-tap ripple, and seekbar LTR even in Arabic RTL
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier = vpModifier
                 .background(Color.Black)
@@ -325,17 +332,20 @@ fun WatchPlayerScreen(
                                     }
                                     if (isLocked) {
                                         showUnlockPill = !showUnlockPill
-                                    } else if (side != 0 && side == lastTapSide && (now - lastTapTime) < 280L) {
-                                        // Crisp double-tap left/right seek
+                                    } else if (side != 0 && side == lastTapSide && (now - lastTapTime) < 260L) {
+                                        pendingSingleTapJob?.cancel()
                                         lastTapTime = 0L
                                         lastTapSide = 0
                                         controlsVisible = false
                                         triggerDoubleTapSeek(isRight = side > 0)
                                     } else {
-                                        // ZERO-DELAY instant controls toggle on pointer-up!
-                                        controlsVisible = !controlsVisible
+                                        pendingSingleTapJob?.cancel()
                                         lastTapTime = now
                                         lastTapSide = side
+                                        pendingSingleTapJob = scope.launch {
+                                            delay(65L)
+                                            controlsVisible = !controlsVisible
+                                        }
                                     }
                                 }
                                 break
@@ -424,6 +434,8 @@ fun WatchPlayerScreen(
                     PlayerView(ctx).apply {
                         useController = false
                         setBackgroundColor(AndroidColor.BLACK)
+                        setShutterBackgroundColor(AndroidColor.TRANSPARENT)
+                        setKeepContentOnPlayerReset(true)
                         layoutParams = FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
@@ -491,11 +503,11 @@ fun WatchPlayerScreen(
                 )
             }
 
-            // Ultra-responsive airy YouTube Controls Overlay (NO heavy dark shadow!)
+            // Snappy airy YouTube Controls Overlay (NO heavy dark shadow!)
             AnimatedVisibility(
                 visible = controlsVisible && !isLocked && playbackState.errorMessage == null,
-                enter = fadeIn(tween(80)),
-                exit = fadeOut(tween(130)),
+                enter = fadeIn(tween(65)),
+                exit = fadeOut(tween(95)),
                 modifier = Modifier.fillMaxSize()
             ) {
                 Box(
@@ -836,48 +848,54 @@ fun WatchPlayerScreen(
                 PlayerErrorOverlay(message = err, onRetry = onRetry)
             }
         }
+        }
     }
 
-    if (isFullscreen || isInPip) {
-        Box(
+    // Single persistent layout tree — AndroidView/SurfaceView stays mounted across Portrait <-> Fullscreen
+    // eliminating the hardware SurfaceView destroy/recreate black flash and delay completely!
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                if (isFullscreen || isInPip) Color.Black
+                else Color.Black.copy(alpha = (1f - collapseFraction * 0.85f).coerceIn(0f, 1f))
+            )
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationY = if (isFullscreen) animDragY * 0.45f else 0f
-                    val s = if (isFullscreen) 1f - (collapseFraction * 0.08f) else 1f
-                    scaleX = s
-                    scaleY = s
-                }
-        ) {
-            playerViewport(Modifier.fillMaxSize())
-        }
-    } else {
-        // Portrait Watch Mode: live YouTube Premium drag-to-minimize revealing Home feed beneath!
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = (1f - collapseFraction * 0.85f).coerceIn(0f, 1f)))
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
+                    if (isFullscreen) {
+                        translationY = animDragY * 0.40f
+                        val s = 1f - (collapseFraction * 0.06f)
+                        scaleX = s
+                        scaleY = s
+                    } else if (!isInPip) {
                         translationY = animDragY
                         val s = 1f - (collapseFraction * 0.14f)
                         scaleX = s
                         scaleY = s
+                    } else {
+                        translationY = 0f
+                        scaleX = 1f
+                        scaleY = 1f
                     }
-                    .clip(RoundedCornerShape(topStart = sheetCornerDp, topEnd = sheetCornerDp))
-                    .background(KuroColors.Black)
-                    .statusBarsPadding()
-            ) {
-                // Uses native original video aspect ratio!
-                playerViewport(
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(smoothAspectRatio)
+                }
+                .then(
+                    if (isFullscreen || isInPip) Modifier
+                    else Modifier
+                        .clip(RoundedCornerShape(topStart = sheetCornerDp, topEnd = sheetCornerDp))
+                        .background(KuroColors.Black)
+                        .statusBarsPadding()
                 )
+        ) {
+            // Child 0 ALWAYS stays playerViewport — zero SurfaceView recreation!
+            playerViewport(
+                if (isFullscreen || isInPip) Modifier.fillMaxSize()
+                else Modifier.fillMaxWidth().aspectRatio(smoothAspectRatio)
+            )
 
+            if (!isFullscreen && !isInPip) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
