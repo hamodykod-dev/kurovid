@@ -17,43 +17,42 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeChild
 
 /**
- * Shared 2026 Liquid/Frosted Glass styling powered by Chris Banes Haze (RenderEffect blur on API 31+,
- * clean frosted translucent fallback on API 24-30) with specular rim highlight borders.
+ * Refined 2026 AMOLED Obsidian Glass styling powered by Chris Banes Haze:
+ * deeper true-black tint with a subtle razor-thin specular rim (no milky gray wash or heavy shadows).
  */
 object KuroGlass {
-    fun rimBrush(topAlpha: Float = 0.28f, bottomAlpha: Float = 0.06f): Brush =
+    fun rimBrush(topAlpha: Float = 0.16f, bottomAlpha: Float = 0.04f): Brush =
         Brush.verticalGradient(
             0f to Color.White.copy(alpha = topAlpha),
-            0.45f to Color.White.copy(alpha = (topAlpha + bottomAlpha) * 0.35f),
+            0.5f to Color.White.copy(alpha = (topAlpha + bottomAlpha) * 0.28f),
             1f to Color.White.copy(alpha = bottomAlpha)
         )
 
     @Composable
     fun darkGlassStyle(
-        blurRadius: Dp = 26.dp,
-        tintAlpha: Float = 0.62f
+        blurRadius: Dp = 24.dp,
+        tintAlpha: Float = 0.72f
     ): HazeStyle = remember(blurRadius, tintAlpha) {
         HazeStyle(
-            backgroundColor = Color(0xFF0A0A0C),
-            tint = HazeTint(Color(0xFF0E0E12).copy(alpha = tintAlpha)),
+            backgroundColor = Color(0xFF060608),
+            tint = HazeTint(Color(0xFF08080A).copy(alpha = tintAlpha)),
             blurRadius = blurRadius,
-            noiseFactor = 0.06f
+            noiseFactor = 0.03f
         )
     }
 }
 
 /**
- * Real GPU backdrop-blurred glass surface fed by a sibling Modifier.haze(state).
- * Best for Floating Bottom Nav, Top Glass Bar, Filter Bar, and Floating Mini-Player.
+ * Sleek obsidian frosted glass surface fed by a sibling Modifier.haze(state).
  */
 @Composable
 fun Modifier.kuroGlassSurface(
     hazeState: HazeState,
     shape: Shape,
-    blurRadius: Dp = 26.dp,
-    tintAlpha: Float = 0.56f,
-    rimTopAlpha: Float = 0.30f,
-    rimWidth: Dp = 0.9.dp
+    blurRadius: Dp = 24.dp,
+    tintAlpha: Float = 0.72f,
+    rimTopAlpha: Float = 0.16f,
+    rimWidth: Dp = 0.65.dp
 ): Modifier {
     val style = KuroGlass.darkGlassStyle(blurRadius = blurRadius, tintAlpha = tintAlpha)
     return this
@@ -63,20 +62,15 @@ fun Modifier.kuroGlassSurface(
 }
 
 /**
- * Translucent specular glass surface for overlays over Video SurfaceViews, bottom sheets, and dialogs
- * (where SurfaceView frames aren't captured by Haze's graphics layer).
+ * Lightweight translucent glass overlay for controls over video frames, sheets, and dialogs.
+ * Intentionally soft & airy so video frames stay bright and crisp without heavy shadows.
  */
 fun Modifier.kuroFrostedOverlay(
     shape: Shape,
-    fillColor: Color = Color(0xCC121216),
-    rimTopAlpha: Float = 0.28f,
-    rimWidth: Dp = 0.9.dp
+    fillColor: Color = Color(0x47000000),
+    rimTopAlpha: Float = 0.16f,
+    rimWidth: Dp = 0.6.dp
 ): Modifier = this
     .clip(shape)
-    .background(
-        Brush.verticalGradient(
-            0f to fillColor.copy(alpha = (fillColor.alpha + 0.08f).coerceAtMost(0.96f)),
-            1f to fillColor
-        )
-    )
+    .background(fillColor)
     .border(width = rimWidth, brush = KuroGlass.rimBrush(topAlpha = rimTopAlpha), shape = shape)

@@ -103,7 +103,7 @@ import com.kurovid.player.ui.components.KuroIconButton
 import com.kurovid.player.ui.components.KuroIntroOverlay
 import com.kurovid.player.ui.components.KuroMorphIcon
 import com.kurovid.player.ui.components.KuroVidWordmark
-import com.kurovid.player.ui.components.MiniPlayerBar
+import com.kurovid.player.ui.components.FloatingYouTubeMiniPlayer
 import com.kurovid.player.ui.components.PlaylistPickerSheet
 import com.kurovid.player.ui.components.SortSheet
 import com.kurovid.player.ui.components.VideoInfoDialog
@@ -244,7 +244,7 @@ class MainActivity : AppCompatActivity() {
             val miniPlayerVisible = currentVideo != null && playerMode == PlayerDisplayMode.MINI
             val hasGlassTopBar = activeTab == BottomTab.HOME || activeTab == BottomTab.FOLDERS
             val topPaddingDp = if (hasGlassTopBar) 62 else 8
-            val bottomPaddingDp = if (miniPlayerVisible) 168 else 96
+            val bottomPaddingDp = if (miniPlayerVisible) 104 else 94
 
             KuroTheme(accentPreset = settings.accentPreset) {
                 Box(
@@ -355,9 +355,9 @@ class MainActivity : AppCompatActivity() {
                                     .kuroGlassSurface(
                                         hazeState = hazeState,
                                         shape = RoundedCornerShape(25.dp),
-                                        blurRadius = 26.dp,
-                                        tintAlpha = 0.54f,
-                                        rimTopAlpha = 0.30f
+                                        blurRadius = 24.dp,
+                                        tintAlpha = 0.74f,
+                                        rimTopAlpha = 0.16f
                                     )
                                     .padding(start = 16.dp, end = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -377,36 +377,39 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
-                    // Floating Glassmorphism Mini-Player + Liquid Glass Bottom Navigation Pill
-                    Column(
+                    // Exact modern YouTube live floating corner Mini-Player (snaps left/right above bottom nav)
+                    AnimatedVisibility(
+                        visible = miniPlayerVisible && !isInPipMode,
+                        enter = fadeIn(tween(140)),
+                        exit = fadeOut(tween(120)),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                    ) {
+                        currentVideo?.let { active ->
+                            FloatingYouTubeMiniPlayer(
+                                video = active,
+                                player = controller,
+                                isPlaying = playbackState.isPlaying,
+                                positionMs = playbackState.positionMs,
+                                durationMs = playbackState.durationMs,
+                                nativeAspectRatio = playbackState.nativeAspectRatio,
+                                onExpand = viewModel::expandPlayer,
+                                onTogglePlay = viewModel::togglePlayPause,
+                                onClose = viewModel::closePlayer
+                            )
+                        }
+                    }
+
+                    // Floating AMOLED Obsidian Glass Bottom Navigation Pill
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(bottom = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        contentAlignment = Alignment.Center
                     ) {
-                        AnimatedVisibility(
-                            visible = miniPlayerVisible && !isInPipMode,
-                            enter = slideInVertically(
-                                spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.85f)
-                            ) { it } + fadeIn(tween(150)),
-                            exit = slideOutVertically(tween(160)) { it } + fadeOut(tween(120))
-                        ) {
-                            currentVideo?.let { active ->
-                                MiniPlayerBar(
-                                    video = active,
-                                    isPlaying = playbackState.isPlaying,
-                                    positionMs = playbackState.positionMs,
-                                    durationMs = playbackState.durationMs,
-                                    hazeState = hazeState,
-                                    onExpand = viewModel::expandPlayer,
-                                    onTogglePlay = viewModel::togglePlayPause,
-                                    onClose = viewModel::closePlayer
-                                )
-                            }
-                        }
-
                         KuroGlassBottomNav(
                             selected = activeTab,
                             hazeState = hazeState,
@@ -767,9 +770,9 @@ private fun KuroGlassBottomNav(
             .kuroGlassSurface(
                 hazeState = hazeState,
                 shape = pillShape,
-                blurRadius = 28.dp,
-                tintAlpha = 0.56f,
-                rimTopAlpha = 0.34f
+                blurRadius = 24.dp,
+                tintAlpha = 0.74f,
+                rimTopAlpha = 0.16f
             )
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,

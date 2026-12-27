@@ -82,10 +82,24 @@ fun VideoThumbnailBox(
                 )
             }
         } else {
+            // Subtle fallback icon visible only if a clip frame cannot be decoded immediately
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF141418)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color(0x38FFFFFF),
+                    modifier = Modifier.size(if (compactBadge) 26.dp else 38.dp)
+                )
+            }
             AsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(video.uri)
-                    .videoFrameMillis(if (video.durationMs > 3000L) minOf(2500L, video.durationMs / 4L) else 0L)
+                    .videoFrameMillis(if (video.durationMs > 2000L) minOf(1200L, video.durationMs / 6L) else 0L)
                     .crossfade(true)
                     .build(),
                 contentDescription = video.title,
